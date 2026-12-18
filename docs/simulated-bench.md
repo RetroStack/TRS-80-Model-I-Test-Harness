@@ -29,12 +29,20 @@ too and must not be published under this repository's MIT License
 ```sh
 pio run -e mega2560_ci       # the image, the library at its pinned commit
 export FIRMWARE_HEX=.pio/build/mega2560_ci/firmware.hex   # the image the bench runs
-sh sim/run.sh short          # the short set, about five minutes
-sh sim/run.sh long           # the long set
-sh sim/run.sh                # everything, a good half hour
+sh sim/run.sh short          # the short set, 116 scenarios
+sh sim/run.sh long           # the long set, 35 scenarios
+sh sim/run.sh                # both
 sh sim/run.sh -v -l sim/scenarios/short/keyboard.scn
 sh sim/selftest.sh           # the bench's own test
 ```
+
+The scenarios run one after the other, and a set takes hours, not minutes. In 1.8.0 the
+short set is 2 h 6 min of the Mega's time and the long set 49 min. On the development
+computer (16 threads), with other work running beside it, the short set took 1 h 42 min to
+4 h and the long set 2 h 47 min to 7 h; one scenario takes from 3 s to 6 min in the short
+set and up to 35 min in the long one. `-v` prints each scenario's time and its simulated
+time. Run the scenarios a change touches while you work,
+and a set in the background.
 
 `FIRMWARE_HEX=<image> sh sim/run.sh short` benches another image, such as the Arduino IDE's;
 measure the RAM rules on both images (CONTRIBUTING, "What CI runs"). Without `FIRMWARE_HEX`
@@ -57,7 +65,10 @@ names, and `run.sh` to a display `config.h` has. Without it an image is taken fo
 panel's. The ELF goes beside the image under the same name (`M1TestHarness.ino.elf`). The set
 is `ram-mirror-report`, `ram-ledger-report`, `ledger-revd-report`, `stored-results-kept`,
 `memory-viewers`, `welcome-menu-small`, `shield-test-small`, `keyboard`,
-`verdicts-before-pages` and `menu-notices`.
+`verdicts-before-pages` and `menu-notices`. Two of them, `welcome-menu-small` and
+`menu-notices`, have no step marked `oled`: they hold a 128x64 panel's own form - the first
+page's, the notification band over a menu's last row - to what every panel does, with the
+same steps.
 
 `-v` prints what the monitors saw, and at the end what the run judged and the worst it saw: the
 image, its `Boot:` lines, the longest refresh gap and the fights over all scenarios. `-l` prints
@@ -103,20 +114,29 @@ sums of Level II 1.3 instead (`rom sums`): what ROM Detection reads of a set is 
 
 ## A scenario
 
-A text file, one step a line:
+A text file, one step a line - `short/dram-z19-output-stuck`, shortened where it says `...`:
 
 ```
 name    Rev G, the output of one DRAM stuck low: the firmware names the chip
 target  model-i revg
 fault   pin Z19 14 low
 
+expect  "Detect: DRAM scan ended at 4000 (wrote A0/5F, read A0/57)" 60000
+...
 wait    "opening screen 'Main Menu'" 60000
-press   DOWN 3
-press   SELECT
+select  "DRAM"
+wait    "opening screen 'DRAM'" 5000
+select  "DRAM Single"
+wait    "opening screen 'DRAM Single'" 5000
+select  "Checkerboard"
+press   RIGHT
 ...
 expect  "DRAM: Main board bit 3 (Z19) errors=16384" 10000
+expect  "[ERR ] DRAM: RESULT FAIL errors=16384" 10000
+
 rules   clean
 fights  none
+refresh below 1750
 ```
 
 | Step | Meaning |
@@ -184,18 +204,25 @@ firmware's sources, and no scenario. The menu that greys out rows (Signal
 Gen) is not in the table: its rows are counted with `press DOWN`, and greyed-out rows are
 skipped.
 
-**How a scenario closes.** Every scenario has a `rules` and a `fights` step - the bench fails
-one without - so that none passes whatever the firmware did to the bus. Every scenario that
-holds the bus with the refresh running says `refresh below 1750`: the longest gap the bench
-measures, 1.665 ms, with room. [constraints.md](constraints.md), section 2, budgets against
-what that leaves below the 2 ms a row keeps its contents, never against the 2 ms itself. One that
-does not hold the bus that way says why in a comment (`# No refresh line: ...`), since
-`refresh` fails where no refresh cycle ran; `scripts/check.sh` (rule 25) wants one or the
-other in every scenario. A line exempted from `fights` takes
-the bound its scenario's `-v` run shows, with room. A text the scenario must not see is a
-`refuse` after the line that closes what could write it, or a `never` for the whole run; a
-count that has to be right is an `expect` of the right one, not a `refuse` of one wrong one,
-and a line that must come once is an `atmost` of it.
+**How a scenario closes.** Every scenario has a `rules` and a `fights` step - the bench
+fails one without - so that none passes whatever the firmware did to the bus. Every scenario
+that holds the bus with the refresh running says `refresh below 1750`: the longest gap the
+bench has measured, 1.668 ms while 1.8.0 was written (below), with room.
+[constraints.md](constraints.md), section 2, budgets against what that leaves below the 2 ms
+a row keeps its contents, never against the 2 ms itself. One that does not hold the bus that
+way says why in a comment (`# No refresh line: ...`), since `refresh` fails where no refresh
+cycle ran; `scripts/check.sh` (rule 25) wants one or the other in every scenario. A line
+exempted from `fights` takes the bound its scenario's `-v` run shows, with room. A text the
+scenario must not see is a `refuse` after the line that closes what could write it, or a
+`never` for the whole run; a count that has to be right is an `expect` of the right one, not
+a `refuse` of one wrong one, and a line that must come once is an `atmost` of it.
+
+The firmware runs only while a step waits for it - `rules`, `fights`, `refresh`, `ram`,
+`refuse` and `never` take no time - so a scenario's log can stop in the middle of a line,
+where its last wait found its text: the log `-L` keeps of `dram-z19-output-stuck` ends
+`[ERR ] DRAM: RESULT FAIL errors=16384`, what its last `expect` waited for, without the
+rest of that line. A line that has to be whole in the log is followed by a step that waits
+for what comes after it.
 
 **The log's own rules.** Whatever a scenario looks for, once its steps have passed its whole
 log is held to what [conventions.md](conventions.md) asks of every line (`sim/LogRules.h`,
@@ -221,6 +248,42 @@ net ~{TEST} high` keeps `TEST*` high however the firmware drives it.
 
 Inside a quoted text `\"` is a double quote and `\\` a backslash, so a whole ledger line can be
 expected: `expect "Ledger: suspect Z19 4116 explains \"DRAM 4000 bit 3\" alone=1" 5000`.
+
+## From a field report to a scenario
+
+A report from a machine - About's lines from `Report: BEGIN` to `Report: END`, and the log
+of the run before them - holds most of what a scenario of that machine needs. Written as
+one, it shows what the firmware does there as often as needed, and keeps a defect the
+report showed from coming back.
+
+| What the report or the log says | The step |
+| --- | --- |
+| `Report: target=Model I board=Rev G` | `target model-i revg`. `Model I + EI` is `model-i+ei <rev>`, `EI alone` is `ei`, `EI outward` is `ei-outward`, `nothing` is `nothing`; `Rev A`, `Rev D`, `Rev E` and `Rev G` are `reva` to `revg`, a TEC 20 or 50 board is `jap20`. Where the board is `Unknown`, the owner says which it is - `Detect: revision hint:` is a start |
+| `Target: ras=1` or `rd=1`, `Diag: Model I running` | `z80 running` |
+| `Report: display=... joystick=1` | `joystick fitted` |
+| `ROM: RESULT ... A=<A> B=<B> C=<C>` | `rom sums <A> <B> <C>`, or `rom level2` with the image of the machine's ROM |
+| `EI: RESULT PASS ticks=40` | `crystal 4000000`: a tick a second is 100,000 Hz of the crystal |
+| what the owner found faulty, and the ledger's suspects | a `fault` step for each |
+| `MenuScreen[Main Menu]: actionTaken(): item 13 'About' activated`, `opening screen 'About'` | `select "About"`, `wait "opening screen 'About'" 5000`: the run's path, row by row |
+| each `RESULT` line, and each line the defect is about | an `expect` of it, with its level |
+
+`short/about-report` reads like one: a Rev G (`target model-i revg`) whose DRAM `Z19` has
+its output stuck low (`fault pin Z19 14 low`), where HW Detection logs `[WARN] Ledger:
+hardware detection, 28 probes, 1 failed: DRAM 4000 bit 3`, About's report says `Report:
+target=Model I board=Unknown`, and Diagnosis, once Board Rev is set, `[ERR ] Ledger: suspect
+Z19 4116 explains "DRAM 4000 bit 3" alone=1` (1.8.0, captured from that scenario). The
+ledger of a report can also be computed again without the bench: `scripts/diagnosis/replay.cpp`
+reads it from the log ([test/README.md](../test/README.md#the-fault-dictionary)), and
+`test/test_ledger_replay` holds it to ledgers the bench logged.
+
+What the models cannot be. They are Rev A, D, E and G main boards, the Japanese board (TEC
+20, and 50 as the same), the ALPS keyboard - on the Japanese board through the Tandy-to-TEC
+adapter, as the reference has no netlist of the TEC keyboard - and one Expansion Interface,
+each as its netlist has it. A lower-case modification on a Tandy board, a printer or a disk
+drive are not there; an RS-232 card, the cassette cable and a Z80 are stand-ins
+(`plug rs232`, `cassette cable`, `z80 running`); and a fault that is not a level - a slow
+chip, a supply that sags, noise - cannot be put on a model at all (below, "What it cannot
+show"). Such a report is answered from the log and the replay, not from a scenario.
 
 ## The monitors
 
@@ -253,7 +316,7 @@ A rule can only break where a scenario runs the code that could break it:
 | `both-relays` | the motor relay, and the cassette suite | `cassette-relay-and-song`, `cassette-suite-no-cable`, and `cassette-suite-cable` and its faults, where the relay joins the two pins |
 | `pin-17-driven` | the reading of edge pin 39 by Target and HW Detection | every boot; `boot-nothing` |
 | `sys-res-driven` | the bus check's reset test | `bus-check-reset` |
-| `shared-line-high` | every takeover and release of the bus (`TEST*`), the Signal Generator and its Walk all, EI Check, and the library's `begin()` (which drove `INT*` and `WAIT*` up to 1.4.0) | every boot; `signal-generator`, `siggen-walk-all`, `ei-check-*`, `test-held-low`, `test-stays-high` |
+| `shared-line-high` | every takeover and release of the bus (`TEST*`), the Signal Generator and its Walk all, EI Check and EI Writes, which let go of `INT*` with the Mega's pull-up on, and the library's `begin()` (which drove `INT*` and `WAIT*` up to 1.4.0) | every boot; `signal-generator`, `siggen-walk-all`, `ei-check-*`, `ei-writes-*`, `test-held-low`, `test-stays-high` |
 | `ground-pin-driven` | nothing drives pins 5 and 6; a change to how pins are set up | every boot |
 | `refresh-timer` | every hold with refresh, and the two that stop it: the song player and the Signal Generator | every scenario that takes the bus; `cassette-relay-and-song`, `signal-generator`, `siggen-walk-all` |
 | `pin-53-input` | the display's driver, which begins the SPI, and every write of port B's direction | every boot of a colour panel's image |
@@ -445,12 +508,12 @@ Measured in simulation, each for the first time:
 | | |
 | --- | --- |
 | Longest gap between two cycles of a DRAM row, bus held, over every scenario (1.2.1, which counted every cycle with `RAS*` as a refresh) | **1.65 ms** (the limit is 2 ms; the firmware's calculated figure for `OCR2A = 200` is 1.61 ms) |
-| The same with every hold that arms the refresh judged, however short (1.8.0) | **1.665 ms**, in a page of the memory viewers (`short/memory-viewers`); the long holds 1.64 to 1.653 ms |
+| The same with every hold that arms the refresh judged, however short (1.8.0) | **1.668 ms** at most over the short and long sets while 1.8.0 was written, in `short/dram-size-past-a-fault` and `long/boot-model-i-with-ei`; 1.665 ms in a page of the memory viewers (`short/memory-viewers`) when the rule came; 1.659 ms over the short set of the finished 1.8.0, in `short/dram-z19-output-stuck` |
 | The whole DRAM suite on 16K | 102 s with the bus held throughout, no error |
 | `INT*` driven high against an Expansion Interface that is asking, between the library's `begin()` and the firmware's release | 8.0 us, twice per start, with library 1.4.0; 2.2.1 does not drive it high |
 | A Rev A main board and the harness driving `RAS*`, `CAS*` and `MUX` against each other, over `long/boot-reva`: a start, hardware detection and a second bus check | 0.28 s in all; on `RAS*` alone 59,828 times ([constraints.md](constraints.md), section 19) |
 | The Expansion Interface's clock, counted on `INT*` by EI Check for one second of the Mega's | 39 or 40, by where in a period the second begins |
-| Heap and stack on the OLED images, Screen Mirror, Diagnosis and the report (`short/ram-mirror-report`, 1.8.0, Arduino IDE build) | **4,278 B** on the SSD1306, **4,281 B** on the SH1106, of the 4,298 B their budget leaves, and the firmware's `minFree` 152 B and 94 B, below the 400 B the colour panels keep; **3,392 B** and **3,395 B**, `minFree` 861 B and 731 B, once the mirror kept only what a 128x64 view draws and the judged ledger left the stack of a ledger without a table |
+| Heap and stack on the OLED images, Screen Mirror, Diagnosis and the report (`short/ram-mirror-report`, 1.8.0, Arduino IDE build) | **4,278 B** on the SSD1306, **4,281 B** on the SH1106, of the 4,298 B their budget leaves, and the firmware's `minFree` 152 B and 94 B, below the 400 B the colour panels keep; some 870 B less, and a `minFree` of 689 B at the least, once the mirror kept only what a 128x64 view draws and the judged ledger left the stack of a ledger without a table (each image's figures: [README.md](README.md#build-footprint)) |
 | Main menu drawn (480x320 ST7796) | 1.1 s |
 | One row down in a menu | 0.5 s |
 | The introduction of a RAM test drawn | 2.3 s |
@@ -459,7 +522,7 @@ The firmware does not look at its buttons while it draws, nor while it computes 
 draw - Diagnosis judges the ledger for most of a second before a line of it shows. A press
 that begins and ends inside those times is lost, on the bench and on the device.
 
-Three defects of the firmware, each found by a scenario and fixed with it:
+Four defects of the firmware, each found by a scenario and fixed with it:
 
 | Scenario | What the firmware did |
 | --- | --- |
@@ -493,11 +556,15 @@ And what the bench found out about the models' and the harness's own assumptions
 - **Timing below one instruction of the Mega**, and anything a part needs time for. The
   models answer at once. A chip that is too slow passes here.
 - **The Z80.** The models have none. `z80 running` stands in for one that waits at the ROM's
-  prompt: fetches, refresh cycles and the reads of the keyboard's rows, at a microsecond each,
-  which is the pattern the harness listens for, not a program. Its cycles are not a Z80's
-  T-states, and it never stops in the middle of one when the harness takes the bus - the
-  riskiest moment there is does not exist here. Whether the Mega samples a real Z80's read
-  cycle fast enough is for a real machine to say.
+  prompt, the pattern the harness listens for and not a program. On a Model I it is a loop
+  shaped like the ROM's keyboard routine at 1.774 MHz, each machine cycle timed in T-states
+  as the Z80's data sheet draws it: fetches with their refresh cycles, and a read of a row
+  every 55 T-states, with `RD*` low for two of them (`sim/Rig.h`). Behind an Expansion
+  Interface alone it is reads of two microseconds on `RAS*` and `RD*`. It only reads, and
+  where the harness takes the bus it lets go and waits (on a Rev A, whose `RAS*` goes on,
+  it runs on behind the buffers): a write cut short, or a program that loses its place -
+  the riskiest moment there is - does not exist here. Whether the Mega samples a real Z80's
+  read cycle fast enough is for a real machine to say.
 - **A board that is switched off.** The models are logic with their power on. A Model I
   that is off while its Expansion Interface is on would load the bus through the protection
   diodes of every chip on it and pull `TEST*`, `INT*` and `WAIT*` down through their

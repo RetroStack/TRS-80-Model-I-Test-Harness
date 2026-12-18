@@ -171,9 +171,9 @@ Conflating these two is the mistake to avoid:
 #define ROLE_CPU_SOCKET_ENABLED       0   // needs the master-mode HAL
 ```
 
-**Space has become a reason.** Against the budget CI holds every build to
-([../README.md](../README.md#build-footprint)) a few kilobytes of flash are left for any new
-feature, and on the OLED builds hardly any static RAM: a role, or more of the Expansion
+**Space has become a reason.** Against the budget CI holds every build to, little flash is
+left for any new feature and, on the OLED builds, hardly any static RAM
+([../README.md](../README.md#build-footprint) has the figures): a role, or more of the Expansion
 Interface, has to be weighed against that, and a compile flag that leaves a role out of a
 build is a fair answer. `scripts/size_report.sh` lists what each symbol costs, to see where
 room can be made.

@@ -16,7 +16,8 @@
 // RAM (screens/video/VRAMSuite.cpp) and the Expansion Interface's own RAM
 // (screens/expansion/EiRamSuite.cpp). Each of those says which range and
 // which ICs, and where MENU leads. One class and not one for each: on the
-// AVR every class's table of virtual functions takes RAM, 66 bytes each.
+// AVR every class's table of virtual functions takes RAM, 62 bytes for a
+// console screen (docs/README.md, Build footprint).
 //
 // What it does to the Model I. It overwrites the whole range, many times, and
 // holds the bus for the whole run - minutes for 48 KB - with DRAM refresh

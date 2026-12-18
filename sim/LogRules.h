@@ -200,4 +200,4 @@ inline std::string logRuleBroken(const std::string& log) {
 
 }  // namespace SimBench
 
-#endif
+#endif  // SIM_LOG_RULES_H

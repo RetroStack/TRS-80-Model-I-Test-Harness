@@ -84,41 +84,73 @@ Verified against the tree at the time of writing.
 **Platform.** Arduino Mega 2560 plus the M1Shield, into the Model I 40-pin expansion
 edge connector. **SRAM is the binding constraint.** Flash nearly was too in 1.6.0, whose
 wider tables and board map took 28 KB more; 1.6.1 made the image 30 KB smaller without
-taking anything out, which let 1.7.0 put every feature into every build. The largest image
-is 23,511 B below the budget CI holds, the budget 5,952 B below what the part holds. **The first 64 KB of flash is a limit of its own.**
+taking anything out, which let 1.7.0 put every feature into every build. 1.8.0 took 21 KB
+more: its largest image, the ST7735's, is 2,179 B below the budget CI holds (23,511 B in
+1.7.0), and the budget is 5,952 B below what the part holds. **The first 64 KB of flash is a limit of its own.**
 Every string and table the firmware reads with `F()`, `TX()`, `pgm_read_*`, `memcpy_P` or
 `strcpy_P` has to lie there, since those reads take a 16-bit address; `scripts/size_check.sh` fails an image whose flash data ends less than 256 bytes below
 it, and reports how much is left. Tables too large for that room go after the code
 (`FAR_FLASH`, `FlashData.h`), between `_exit` and avr-libc's halt; `size_check.sh` also
 fails an image whose `_exit` does not run into the sketch's own halt first (1.8.0), so that
 `abort()` never runs them as code. A new screen class costs static RAM as well - its table of
-virtual functions is kept there, 62 bytes of it for a console screen (54 with library 1.4.0) -
-and so does a `switch` that only maps values.
+virtual functions is kept there, 62 bytes of it for a console screen (54 with library 1.4.0),
+52 for a menu, 44 for a content screen (below) - and so does a `switch` that only maps values.
 
 ### Build footprint
 
-Measured for 1.7.0 (8 December 2026), built with library 2.2.1, ST7796 display:
+Measured for 1.8.0 (17 December 2026) with `scripts/size_check.sh`, built with library
+2.2.1; the PlatformIO image and the nine displays as the Arduino IDE builds them:
 
 | Build | Flash | Static RAM |
 | --- | --- | --- |
-| PlatformIO, `mega2560_ci` | 223,363 B (88.0%) | 3,336 B (40.7%) |
-| Arduino IDE / arduino-cli | 224,363 B (88.3%) | 3,449 B (42.1%) |
+| PlatformIO, `mega2560_ci`, ST7796 | 244,607 B (96.3%) | 3,366 B (41.1%) |
+| Arduino IDE / arduino-cli, ST7796 | 245,647 B (96.7%) | 3,479 B (42.5%) |
+| ST7789 320x240 | 245,511 B (96.7%) | 3,477 B (42.4%) |
+| ST7789 240x240 | 245,495 B (96.7%) | 3,477 B (42.4%) |
+| ST7789 320x170 | 245,517 B (96.7%) | 3,477 B (42.4%) |
+| ST7735 | 245,821 B (96.8%) | 3,477 B (42.4%) |
+| ILI9341 | 245,047 B (96.5%) | 3,487 B (42.6%) |
+| HX8357 | 245,099 B (96.5%) | 3,479 B (42.5%) |
+| SSD1306 | 236,773 B (93.2%) | 3,531 B (43.1%) |
+| SH1106 | 235,901 B (92.9%) | 3,658 B (44.7%) |
 
-The arduino-cli image has 111 B more static RAM than PlatformIO's: the Arduino builder
-compiles the Wire library, which Adafruit BusIO includes, and its TWI interrupt keeps
-Wire's buffers although nothing uses them on a colour panel. The largest of the nine
-display builds are the ST7735 one for flash, 224,489 B, and the SH1106 one for static RAM,
-3,630 B; the two OLED images have no board map and are some 8 KB smaller in flash. The budgets CI holds every build to are 248,000 B of flash (200,000 B
+The arduino-cli image has 113 B more static RAM than PlatformIO's (111 B in 1.6.1): the
+Arduino builder compiles the Wire library, which Adafruit BusIO includes, and its TWI
+interrupt keeps Wire's buffers although nothing uses them on a colour panel. The largest of
+the nine display builds are the ST7735 one for flash, 2,179 B below the budget, and the
+SH1106 one for static RAM; the two OLED images have no board map and are some 9 KB smaller
+in flash. The budgets CI holds every build to are 248,000 B of flash (200,000 B
 before 1.3.0, 210,000 B in 1.3.0, 220,000 B in 1.4.0 and 1.5.0; 1.6.0's probes, wider fault
 tables, board map and QR codes took 28 KB more on the colour panels; the part holds
 253,952 B) and 4,096 B of static RAM, and for the two OLED ones 3,830 B (3,550 B in 1.3.0):
-what heap and stack need at most is measured on the simulated bench (Screen Mirror, 3,240 B
-in 1.4.0, 3,500 B in 1.3.0) and held 32 B below the figure the budget is computed from (52 B
-in 1.3.0), and an OLED's 1 KB frame buffer comes on top (`scripts/size_check.sh`). The
-SH1106 image has 200 B of that budget to spare, the SSD1306 image 325 B. 1.6.1 was
-214,289 B and 3,478 B, 1.6.0 245,032 B and 3,490 B, 1.5.0 216,716 B and 3,533 B, 1.4.0 211,022 B and 3,528 B, 1.3.0 198,792 B and 3,190 B (`mega2560`, library
+what heap and stack need at most is measured on the simulated bench (Screen Mirror, 3,267 B
+on both ST7796 images in 1.8.0, 3,244 B in 1.7.0, 3,240 B in 1.4.0, 3,500 B in 1.3.0) and
+held 5 B below the figure the budget is computed from, `HEAP_STACK_MOST` (28 B in 1.7.0, 32 B
+in 1.4.0, 52 B in 1.3.0), and an OLED's 1 KB frame buffer comes on top
+(`scripts/size_check.sh`). The SH1106 image has 172 B of that budget to spare, the SSD1306
+image 299 B (200 B and 325 B in 1.7.0). 1.7.0 was 223,363 B and 3,336 B (PlatformIO),
+1.6.1 214,289 B and 3,478 B, 1.6.0 245,032 B and 3,490 B, 1.5.0 216,716 B and 3,533 B, 1.4.0 211,022 B and 3,528 B, 1.3.0 198,792 B and 3,190 B (`mega2560`, library
 1.4.0), 1.2.1 191,312 B and 3,367 B, 1.2.0 185,950 B and 3,306 B, 1.1.0 134,034 B and
 2,858 B.
+
+What heap and stack hold together at most on the bench, and the firmware's own low-water
+mark, `minFree` in the report (the room neither has used; `ram-mirror-report` asks at least
+400 B), on the deepest paths in 1.8.0 - Screen Mirror, Diagnosis and the report
+(`sim/scenarios/short/ram-mirror-report.scn`), and Diagnosis with the Rev G table and the
+report (`ram-ledger-report.scn`); on the OLED images the frame buffer is in the first figure,
+whose limit there is 4,298 B:
+
+| Image | Screen Mirror and the report | Diagnosis with a table and the report |
+| --- | --- | --- |
+| PlatformIO, ST7796 | 3,267 B, `minFree` 1,117 B | 2,177 B, `minFree` 2,464 B |
+| arduino-cli, ST7796 | 3,267 B, `minFree` 1,004 B | 2,177 B, `minFree` 2,351 B |
+| arduino-cli, SSD1306 | 3,412 B, `minFree` 807 B | 3,323 B, `minFree` 1,254 B |
+| arduino-cli, SH1106 | 3,403 B, `minFree` 689 B | 3,327 B, `minFree` 1,124 B |
+
+The tables of virtual functions take 2,158 B of the ST7796 images' static RAM, in 45 tables,
+and 2,224 B in 47 of the SH1106 image's: 62 B for each console screen (`ConsoleScreen` and
+the thirteen screens on it), 52 B for a menu, 44 B for a content screen such as the
+keyboard tester (`scripts/size_report.sh`, `avr-nm`).
 
 Since 1.7.0 there are no feature options: every build has the cassette tests, the crosstalk
 check, the debug lines and the joystick, which take 9 KB of flash and the cassette suite's

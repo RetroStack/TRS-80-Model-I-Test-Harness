@@ -212,8 +212,7 @@ def sources():
 
 def literals(text):
     """The string literals of a C++ source, as the compiler sees them: comments and
-    character literals skipped, adjacent literals joined, and the ledger's LEDGER_FS
-    between two of them (a text in flash) written as the conversion it is."""
+    character literals skipped, adjacent literals joined."""
     return [literal for _, literal in literal_spans(text)]
 
 
@@ -232,9 +231,6 @@ def literal_spans(text):
             while i < end:
                 if text[i].isspace():
                     i += 1
-                elif current is not None and text.startswith("LEDGER_FS", i):
-                    current += "%S"
-                    i += len("LEDGER_FS")
                 else:
                     if current is not None:
                         found.append((start, current))

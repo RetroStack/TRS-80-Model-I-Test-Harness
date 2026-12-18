@@ -104,7 +104,7 @@ class EveryFormIsRead(unittest.TestCase):
             "class LineWriter {\n"
             "  void tell(bool followed) {\n"
             "    _put(followed ? Level::ERR : Level::WARN,\n"
-            '         LEDGER_P("Ledgr: swapped %s: " LEDGER_FS), from, word);\n'
+            '         LEDGER_P("Ledgr: swapped %s: %S"), from, word);\n'
             "  }\n"
             "  void _put(Level level, const char* format, ...) {}\n"
             "};\n")
@@ -113,7 +113,7 @@ class EveryFormIsRead(unittest.TestCase):
             "class LineWriter {\n"
             "  void tell(bool followed) {\n"
             "    _put(followed ? Level::ERR : Level::WARN,\n"
-            '         LEDGER_P("Ledgr: swapped %s: " LEDGER_FS), from, word);\n'
+            '         LEDGER_P("Ledgr: swapped %s: %S"), from, word);\n'
             '    _put(Level::INFO, LEDGER_P("Ledger: RESULT FAIL"));\n'
             "  }\n"
             "  void _put(Level level, const char* format, ...) {}\n"

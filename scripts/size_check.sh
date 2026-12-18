@@ -69,11 +69,12 @@ set -eu
 FLASH_BUDGET="${FLASH_BUDGET:-248000}"
 NEAR_MARGIN="${NEAR_MARGIN:-256}"
 
-# As sim/scenarios/short/ram-mirror-report.scn measures it: 3,256 bytes with
-# Adafruit GFX 2.0.1 (1.8.0), 16 below; 3,244 in 1.7.0, 3,240 in 1.4.0 (32
-# below), 3,500 in 1.3.0 (52 below). With the frame buffer, on the Arduino
-# IDE's OLED images (1.8.0): 3,392 bytes on the SSD1306 and 3,395 on the
-# SH1106, whose mirror keeps less, 906 and 903 below HEAP_STACK_MOST and
+# As sim/scenarios/short/ram-mirror-report.scn measures it: 3,267 bytes on
+# both ST7796 images in 1.8.0, 5 below (3,256 with Adafruit GFX 2.0.1 when
+# 1.8.0 began); 3,244 in 1.7.0 (28 below), 3,240 in 1.4.0 (32 below), 3,500
+# in 1.3.0 (52 below). With the frame buffer, on the Arduino IDE's OLED
+# images (1.8.0): 3,412 bytes on the SSD1306 and 3,403 on the SH1106, whose
+# mirror keeps less, 886 and 895 below HEAP_STACK_MOST and
 # OLED_FRAME_BUFFER together (4,278 and 4,281 before it did; 4,261 on the
 # SSD1306 in 1.4.0). Every byte it rises takes one from the
 # static budget of the SSD1306 and SH1106 images, the tightest: what each

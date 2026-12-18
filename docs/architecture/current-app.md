@@ -329,7 +329,8 @@ Each list names the files a change touches and the documents that follow it.
 
 **A scenario:**
 
-- A `.scn` file in `sim/scenarios/short/` (a few minutes in all) or `long/`, written as
+- A `.scn` file in `sim/scenarios/short/` or `long/` - 116 and 35 of them in 1.8.0, each set
+  hours to run ([../simulated-bench.md](../simulated-bench.md#running-it)) - written as
   [../simulated-bench.md](../simulated-bench.md#a-scenario) describes; rows chosen by
   their label, and the run closed with the monitors' rules, fights and refresh, or a line
   that says why not.

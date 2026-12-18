@@ -12,7 +12,7 @@ memory. Each test folder (`test_<topic>/`) builds into its own program.
 
 They are built with `-O1` (`platformio.ini`): the board model below is several times
 slower without optimisation, and the whole run takes about three minutes with it where it
-took ten. CI builds them with GCC; a Mac builds them with clang, which accepts a few things
+took nine. CI builds them with GCC; a Mac builds them with clang, which accepts a few things
 GCC does not - a missing `#include <stdio.h>`, for one. If a GCC is installed, put it first
 on the path as `gcc` and `g++` for a run before pushing.
 
@@ -114,8 +114,9 @@ python3 -B scripts/diagnosis/gen_dictionary.py --full-check   # compute again an
 Four machines are computed: a Rev G with its keyboard, an Expansion Interface alone on the
 cable, the two together, and a Rev D with its keyboard, whose table a Rev E is judged by too -
 the two boards' models are the same, part for part and net for net. With the check of every
-fault at the end, described below, that took about an hour on a busy 16-core machine, most of
-it for the machine of both boards. The weekly workflow runs `--full-check` (`sources`), with
+fault at the end, described below, that took about an hour on the 16 threads of the
+development computer in 1.8.0 - 3,957 s to write the tables, 3,849 s for `--full-check` -
+most of it for the machine of both boards. The weekly workflow runs `--full-check` (`sources`), with
 rules 10 and 22 against the hardware reference and the KiCad boards it checks out.
 
 Both generators need clang-format 19.1.7 - the version `scripts/check.sh` names - and refuse
@@ -186,8 +187,11 @@ with the new commit. `test_panels` holds the copy to the areas the library draws
 
 ## What these tests cannot see
 
-- **Anything electrical.** Pin sequencing, bus contention, timing against the DRAM refresh
-  interrupt and what a display panel shows are verified on real hardware.
+- **Anything electrical.** The simulated bench ([docs/simulated-bench.md](../docs/simulated-bench.md))
+  checks pin sequencing, contention against the board models and the DRAM refresh's gaps,
+  in simulated time. Currents, real timing margins and what a display panel shows need a
+  real machine, and none of it has been measured on one since 1.1.0
+  ([TODO.md](../TODO.md#to-check-on-real-hardware)).
 - **16-bit `int`.** On the AVR `int` is 16 bits; on the host it is 32. Arithmetic that
   overflows on the target can pass here. Code under test therefore uses explicitly sized
   types (`uint16_t`, `uint32_t`, ...) wherever a value can exceed 32767, and

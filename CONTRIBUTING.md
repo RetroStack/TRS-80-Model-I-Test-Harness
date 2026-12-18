@@ -112,7 +112,7 @@ and every step after it.
 - An entry in [CHANGELOG.md](CHANGELOG.md) for anything a user of the firmware can notice.
 - A change to a source of the fault dictionary - the `SOURCES` listed in
   `scripts/diagnosis/gen_dictionary.py`, a comment included - means computing the tables again:
-  about an hour, with the hardware reference and clang-format 19.1.7 (`test/README.md`). A
+  about an hour on all cores, with clang-format 19.1.7 (`test/README.md`). A
   header that one of them comes to include joins the list: `scripts/check.sh` rule 30 names
   each file the dictionary's tools include and the list does not.
 - A new or changed test of the Model I says in its pull request what it was tried on: the
