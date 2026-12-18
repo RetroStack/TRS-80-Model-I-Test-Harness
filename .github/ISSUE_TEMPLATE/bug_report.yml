@@ -14,31 +14,56 @@ body:
       description: Which screen, which buttons, what it showed.
     validations:
       required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of problem
+      options:
+        - A part blamed that is not faulty, or a faulty part missed
+        - A wrong verdict (PASS, FAIL or INCONCLUSIVE)
+        - A screen or a button that misbehaves
+        - The build
+        - Something else
   - type: textarea
     id: report
     attributes:
-      label: System report, or photos
+      label: System report (About, RIGHT)
       description: >
-        With a serial terminal (115200 baud, connected before the harness starts: opening
-        the port normally restarts it and the results are lost): open About and press RIGHT,
-        and paste the lines from "Report: BEGIN" to "Report: END". If the firmware does not
-        get that far, paste the first lines of the serial log (they start with "Boot:").
-        Without a computer: attach photos of the result screen before you leave it, of the
-        main menu with its marks and Target, of About, and of Diagnosis page by page.
+        With a serial terminal at 115200 baud, connected before the harness starts:
+        opening the port normally restarts it, and the results come back only once
+        Diagnosis has offered them and you pressed RIGHT (1.8.0). Open About, press RIGHT
+        and paste the lines from "Report: BEGIN" to "Report: END". If the firmware does
+        not get that far, paste the first lines of the serial log (they start with
+        "Boot:"). This or the photos below is needed.
       render: text
-    validations:
-      required: true
+  - type: textarea
+    id: attachments
+    attributes:
+      label: Photos and log files
+      description: >
+        Drag files here. Without a computer, photos of the result screen before you leave
+        it, of the main menu with its marks and Target, of About, and of Diagnosis page by
+        page: these or the report above are needed. With one, the whole serial log as a
+        .txt file, saved as the user guide's
+        [Capturing the serial log](https://github.com/RetroStack/TRS-80-Model-I-Test-Harness/blob/main/docs/user-guide.md#capturing-the-serial-log)
+        says rather than copied out of a window.
   - type: textarea
     id: log
     attributes:
       label: Serial log of the run
       description: >
-        From the test's START line to its RESULT line, or everything since power-on. For
-        a wrong RAM result, the lines of the passes are what matters. Save the log to a
-        file rather than copy it out of a window, as the user guide's
-        [Capturing the serial log](https://github.com/RetroStack/TRS-80-Model-I-Test-Harness/blob/main/docs/user-guide.md#capturing-the-serial-log)
-        says.
+        Paste the lines from the test's START line to its RESULT line; attach a longer log
+        above. For a wrong RAM result, the lines of the passes are what matters. Where the
+        log has a warning "Boot: started without a reset", the firmware restarted by
+        itself: the lines before it say what it was doing.
       render: text
+  - type: textarea
+    id: faulty
+    attributes:
+      label: What turned out to be faulty, if you found it
+      description: >
+        The part and the pin, and how you know: replaced, measured, or a swap through
+        Diagnosis. With it a maintainer can put the same fault on the simulated bench.
   - type: input
     id: machine
     attributes:
@@ -47,6 +72,17 @@ body:
       placeholder: Rev G, 16 KB, no lower-case mod
     validations:
       required: true
+  - type: dropdown
+    id: alone
+    attributes:
+      label: Without the harness, the Model I
+      description: Switched on with the harness unplugged
+      options:
+        - Shows MEMORY SIZE? or READY
+        - Shows garbage
+        - Shows nothing
+        - Not tried
+        - There is no Model I (an interface alone)
   - type: dropdown
     id: expansion
     attributes:
@@ -69,6 +105,15 @@ body:
       label: Display and how the firmware was built
       description: The display on the shield; Arduino IDE or PlatformIO; a release file or your own build
       placeholder: ST7796 480x320, release .hex
+  - type: input
+    id: commit
+    attributes:
+      label: If you built it yourself, from which commits?
+      description: >
+        "git describe --always --dirty" in your copy of this repository, and the library's
+        commit - or the dates you downloaded them. An Arduino IDE build reports
+        "build=dev" and "libraryId=unknown".
+      placeholder: 9eaca60, library 7551221
   - type: input
     id: led
     attributes:

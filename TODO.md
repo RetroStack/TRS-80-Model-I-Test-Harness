@@ -292,7 +292,11 @@ Designed in `docs/`, with little or no code yet.
 ## To check on real hardware
 
 Everything since 1.1.0, to 1.8.0, has run against models of the boards only, not on a
-machine (README, its status). Before any of it is relied on:
+machine (README, its status). A run on a machine comes in through the
+[field-run form](https://github.com/RetroStack/TRS-80-Model-I-Test-Harness/issues/new?template=field_run.yml),
+which also asks what anyone with a machine can answer: whether opening the serial port
+restarts the Mega, Char Mode's read-back, Target on the bare cable, and the joystick (under
+"Unfinished features"). Before any of it is relied on:
 
 - [ ] Whether opening the serial port resets the Mega (DTR, the board's design), on the
       owner's Mega and on a clone with a CH340: the documents and the bug form say it
@@ -372,6 +376,9 @@ What only the owner can do, outside this repository. Each one blocks something h
       and `pio run -e mega2560_ci` need it (1.7.0). Until then CI fails at its set-up.
 - [ ] Enable private vulnerability reporting (repository Settings > Code security): SECURITY.md
       and the issue form's contact link send damage reports there.
+- [ ] Create the labels `hardware`, `rom` and `field-run` (Issues > Labels): the forms for a
+      board variant, an unknown ROM set and a run on a machine set them, and a form does not
+      create a label that is missing. Until then those issues arrive unlabelled.
 - [ ] Before the first tag, set what protects a release (CONTRIBUTING.md, "Releases", with
       the commands that show it): the environment `release` with a required reviewer and
       the tags `v*.*.*` only; a ruleset on `refs/tags/v*` that restricts creations to the

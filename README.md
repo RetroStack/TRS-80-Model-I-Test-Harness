@@ -16,7 +16,10 @@ the parts ledger and its swap of a suspect, what is on the cable, the Expansion 
 checks, the board map. It has not been tried on every board revision or every display it can be built
 for, and two of its tests are experimental and say so: the cassette tests on their screen,
 the bus check's crosstalk check when it finds a pair. What changed and when is in
-[CHANGELOG.md](CHANGELOG.md); what is unfinished is in [TODO.md](TODO.md).
+[CHANGELOG.md](CHANGELOG.md); what is unfinished is in [TODO.md](TODO.md). If you run it on
+a machine, healthy or not, the
+[field-run form](https://github.com/RetroStack/TRS-80-Model-I-Test-Harness/issues/new?template=field_run.yml)
+takes what it found: that is the evidence the project lacks most.
 
 ## Read this before you connect it
 
@@ -216,9 +219,10 @@ press RIGHT: the lines between `Report: BEGIN` and `Report: END` say what the un
 what its tests said. Without a computer, photograph the result screen before you leave it,
 the main menu with its marks and Target, About, and Diagnosis page by page. The
 [bug report form](https://github.com/RetroStack/TRS-80-Model-I-Test-Harness/issues/new/choose)
-asks for either, and for the log of the run: save it to a file, as
-[Capturing the serial log](docs/user-guide.md#capturing-the-serial-log) says. A defect that
-can damage hardware goes through [SECURITY.md](SECURITY.md) instead.
+takes either - the report pasted, or the photos attached - and the log of the run: save it
+to a file, as [Capturing the serial log](docs/user-guide.md#capturing-the-serial-log) says,
+and attach it with the photos. It also asks what turned out to be faulty, if you found it. A
+defect that can damage hardware goes through [SECURITY.md](SECURITY.md) instead.
 
 ## Documentation
 

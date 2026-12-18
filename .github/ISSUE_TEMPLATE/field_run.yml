@@ -1,0 +1,109 @@
+name: I ran it on a machine
+description: What the harness found on a real Model I or Expansion Interface, healthy or not
+labels: [field-run]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Nothing since 1.1.0 has run on a machine: builds, host tests and the simulated
+        bench are all the evidence there is (README, Status). A run on yours - a healthy
+        one most of all - is the evidence the project lacks. A result you believe is wrong
+        is a bug report as well.
+  - type: textarea
+    id: report
+    attributes:
+      label: System report (About, RIGHT)
+      description: >
+        With a serial terminal at 115200 baud, connected before the harness starts: open
+        About, press RIGHT and paste the lines from "Report: BEGIN" to "Report: END".
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: The whole serial log
+      description: >
+        Attach it as a .txt file, from power-on to the report, saved as the user guide's
+        [Capturing the serial log](https://github.com/RetroStack/TRS-80-Model-I-Test-Harness/blob/main/docs/user-guide.md#capturing-the-serial-log)
+        says. Photos of the screens are welcome too.
+  - type: input
+    id: machine
+    attributes:
+      label: The machine
+      description: Board revision, memory size, lower-case modification; "none" for an interface alone
+      placeholder: Rev G, 16 KB, no lower-case mod
+    validations:
+      required: true
+  - type: dropdown
+    id: expansion
+    attributes:
+      label: Expansion Interface attached?
+      options:
+        - "No"
+        - "Yes, with a Model I"
+        - "Yes, alone (no Model I)"
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Display and firmware
+      description: >
+        The display on the shield, and a release file or your own build - with the commits
+        it was built from ("git describe --always --dirty", and the library's)
+      placeholder: ST7796 480x320, release .hex
+    validations:
+      required: true
+  - type: dropdown
+    id: matched
+    attributes:
+      label: Did the results match what you know of the machine?
+      options:
+        - Yes, all of them
+        - Some did not (say which below)
+        - I do not know the machine well enough to say
+    validations:
+      required: true
+  - type: dropdown
+    id: dtr
+    attributes:
+      label: Did opening the serial port restart the harness?
+      description: Its start-up screens again as the terminal opened the port. Say below which Mega it is, or which clone.
+      options:
+        - "Yes"
+        - "No"
+        - Not tried
+  - type: dropdown
+    id: charmode
+    attributes:
+      label: 'Video > Char Mode: did the log say "but port reads"?'
+      description: >
+        The warning "Video: character mode ... set, but port reads ..." after a press of
+        the row.
+      options:
+        - No, the port read back what was set
+        - "Yes"
+        - Not tried
+  - type: input
+    id: bare
+    attributes:
+      label: Target with the bare cable
+      description: >
+        The harness started with its cable on nothing: the log's line that starts
+        "Target: RESULT proposed="
+      placeholder: nothing
+  - type: dropdown
+    id: joystick
+    attributes:
+      label: Joystick
+      description: The report's "joystick=" and what Shield Test showed
+      options:
+        - Fitted, and found
+        - Fitted, not found
+        - Not fitted
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: What did not match, the Mega or clone, anything the screens or the log got wrong.

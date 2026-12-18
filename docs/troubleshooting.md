@@ -207,8 +207,11 @@ and you pressed RIGHT (1.8.0) - then open About and press RIGHT, and
 include the lines from `Report: BEGIN` to `Report: END` together with the log of the run that
 went wrong. Save the log to a file, not copied out of a window:
 [Capturing the serial log](user-guide.md#capturing-the-serial-log) says how, and how to read
-a ledger or a dump again on a PC. Without a computer: photographs of the result screen
-before you leave it, of the main menu with its marks and Target, of About - its memory lines with the least free since
-the start - and of Diagnosis page by page. Say which board revision the machine has, whether an Expansion Interface is
+a ledger or a dump again on a PC. The bug report form takes the report in its field
+"System report (About, RIGHT)", and the log file and photos in "Photos and log files"; a part
+you have found faulty since, and how, goes in a field of its own. Without a computer:
+photographs of the result screen before you leave it, of the main menu with its marks and
+Target, of About - its memory lines with the least free since the start - and of Diagnosis
+page by page. Say which board revision the machine has, whether an Expansion Interface is
 attached, and whether it happens every time. What the firmware cannot do at all is listed
 under [Known limitations](user-guide.md#known-limitations).

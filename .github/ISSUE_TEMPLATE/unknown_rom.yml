@@ -37,4 +37,8 @@ body:
       label: ROM dump (optional)
       description: >
         ROM > ROM Dump sends the four ROM areas to the serial port. Attach the captured text
-        as a file if you may share the ROM contents.
+        as a file if you may share the ROM contents. To hold it against an image you have,
+        or to turn it into one, scripts/dump/dump2bin.py reads the capture: the user guide's
+        [Capturing the serial log](https://github.com/RetroStack/TRS-80-Model-I-Test-Harness/blob/main/docs/user-guide.md#capturing-the-serial-log)
+        has the command lines, and [troubleshooting](https://github.com/RetroStack/TRS-80-Model-I-Test-Harness/blob/main/docs/troubleshooting.md#rom)
+        says when it helps.

@@ -1,5 +1,11 @@
 blank_issues_enabled: true
 contact_links:
+  - name: "Something does not work: read this first"
+    url: https://github.com/RetroStack/TRS-80-Model-I-Test-Harness/blob/main/docs/troubleshooting.md
+    about: What you see, what it most likely means, what to do - the harness itself included.
+  - name: User guide
+    url: https://github.com/RetroStack/TRS-80-Model-I-Test-Harness/blob/main/docs/user-guide.md
+    about: Every screen, what it does to the Model I, and how to read its results and its log.
   - name: A defect that can damage hardware
     url: https://github.com/RetroStack/TRS-80-Model-I-Test-Harness/security/advisories/new
     about: Report it privately, as SECURITY.md describes, not as a public issue.
