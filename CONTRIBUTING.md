@@ -65,6 +65,7 @@ the rules that passed, were skipped and failed, and names the last two:
 | Simulated bench, short set, on both images; its own test | `FIRMWARE_HEX=<image> sh sim/run.sh short`, `sh sim/selftest.sh` | simavr, which `sim/run.sh` builds the first time; a Level II ROM for two scenarios, skipped without it | `FIRMWARE_HEX`, `TRS80_M1_ROM` |
 | Simulated bench, the oled set, on the SSD1306 and SH1106 images of the Arduino IDE build | `HARNESS_DISPLAY=<display> FIRMWARE_HEX=<image> sh sim/run.sh oled`, the ELF beside the image | as the bench | `HARNESS_DISPLAY`, `FIRMWARE_HEX` |
 | Weekly: the long set, cppcheck as a report, and the host tests on macOS, built with clang | `FIRMWARE_HEX=.pio/build/mega2560_ci/firmware.hex sh sim/run.sh long`, `pio check -e mega2560_ci`, `pio test -e native` | as the bench | `FIRMWARE_HEX` |
+| Weekly: the generated files against their sources - rules 10 and 22 with the reference and the KiCad boards, and the fault tables computed again | `CHECK_REQUIRE="format boards boardmap" sh scripts/check.sh`, `python3 -B scripts/diagnosis/gen_dictionary.py --full-check` | the hardware reference at the commit `docs/README.md` names and the KiCad boards at those `M1TestHarness/BoardMaps.h` names (public; the job clones them); clang-format 19.1.7; about an hour on 16 threads, some hours on CI's 4 | `TRS80_M1_INFO`, `TRS80_KICAD`, `CHECK_REQUIRE` |
 
 ## Generated files
 

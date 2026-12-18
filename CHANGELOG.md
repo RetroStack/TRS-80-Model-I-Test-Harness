@@ -1630,6 +1630,13 @@ new, which makes it a minor version.
   needs it), ST7796 is the default display (a release publishes all nine), and all four
   places of the version are named, in CONTRIBUTING too. The Python set-up's step says it
   installs every CI package. CONTRIBUTING's table lists the weekly host tests on macOS.
+- The weekly workflow holds the generated files to their sources, which CI did not: it
+  computes the fault tables again (`gen_dictionary.py --full-check`), where rule 11 compares
+  a hash, and runs rules 10 and 22, always skipped in CI, against the hardware reference at
+  the commit `docs/README.md` names and the KiCad boards at the commits
+  `M1TestHarness/BoardMaps.h` names - public repositories it clones for the run. A step that
+  checks Help's link and a board map link waits, skipped, for the site's `/h` pages
+  (TODO.md).
 
 ### Repository set-up
 

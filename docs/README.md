@@ -187,7 +187,7 @@ they are experimental.
 | --- | --- | --- |
 | TRS-80 Model I Arduino Library (`Model1`, `M1Shield`, the screen classes). Cited as "the library", with paths under its `src/` | <https://github.com/RetroStack/TRS-80-Model-I-Arduino-Library> | Commit `7551221`, 2.2.1. Both build paths are pinned to it; line numbers in these documents refer to it, except in [spikes/program-injection.md](spikes/program-injection.md), which cites commit `a2b61ed` (1.4.0) |
 | Schematics and netlists of the main boards and the Expansion Interface | See [constraints.md](constraints.md#where-the-hardware-facts-come-from) | As listed there |
-| TRS80_M1_Info, RetroStack's hardware reference: the netlists the board models are generated from, and its parser `verify/netlist.py` | A checkout named by `TRS80_M1_INFO` | Commit `bb8a80c` (4 October 2026) for the board models of 1.3.0; each model carries the sha256 of its netlist |
+| TRS80_M1_Info, RetroStack's hardware reference: the netlists the board models are generated from, and its parser `verify/netlist.py` | A checkout named by `TRS80_M1_INFO` | Commit `bb8a80c` (4 October 2026): the board models are generated from it, and the weekly workflow compares them with its netlists (rule 10); each model carries the sha256 of its netlist |
 
 **Removed in 1.1.0.** The `include/` tree, the serial-driven tool this firmware replaced,
 was dead and not compiled. Its RS-232 register decode is preserved in

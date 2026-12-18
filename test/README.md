@@ -115,7 +115,8 @@ Four machines are computed: a Rev G with its keyboard, an Expansion Interface al
 cable, the two together, and a Rev D with its keyboard, whose table a Rev E is judged by too -
 the two boards' models are the same, part for part and net for net. With the check of every
 fault at the end, described below, that took about an hour on a busy 16-core machine, most of
-it for the machine of both boards.
+it for the machine of both boards. The weekly workflow runs `--full-check` (`sources`), with
+rules 10 and 22 against the hardware reference and the KiCad boards it checks out.
 
 Both generators need clang-format 19.1.7 - the version `scripts/check.sh` names - and refuse
 another, before anything has run. The tables carry a hash of what they are computed from (the

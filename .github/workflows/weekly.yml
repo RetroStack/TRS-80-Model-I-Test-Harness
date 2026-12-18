@@ -1,11 +1,16 @@
 name: Weekly
 
-# What takes too long for every push, once a week and on demand: the long set
-# of the simulated bench, cppcheck's report and the host tests on macOS, where
-# they are built with clang instead of GCC.
+# What takes too long for every push, or needs what is not in this
+# repository, once a week and on demand: the long set of the simulated bench,
+# cppcheck's report, the host tests on macOS, where they are built with clang
+# instead of GCC, and the generated files against their sources - the fault
+# tables computed again, the board models and the board map against the
+# hardware reference and the KiCad boards.
 #
 # Pinned like the build workflow: actions by commit SHA, tools by exact version;
-# the TRS-80 Model I library comes at its commit through mega2560_ci.
+# the TRS-80 Model I library comes at its commit through mega2560_ci, the
+# hardware reference and the KiCad boards at the commits this repository's
+# files name.
 on:
   schedule:
     - cron: "17 3 * * 1" # Mondays, 03:17 UTC
@@ -94,6 +99,114 @@ jobs:
           name: cppcheck
           path: cppcheck.txt
           if-no-files-found: warn
+
+  # The generated files against what they are generated from, which the build
+  # workflow cannot do: there rules 10 and 22 of scripts/check.sh are skipped,
+  # without the hardware reference's netlists and the KiCad boards, and rule
+  # 11 compares only a hash. Here the board models and the board map are
+  # compared with those sources, checked out at the commits the repository
+  # names, and the fault tables are computed again. That takes about 65
+  # minutes on the 16 threads of the development computer, about two to four
+  # and a half hours on this runner's 4 - under the 6 hours a job may run, but
+  # not by much. gen_dictionary.py checks its four machines together (they
+  # share one table of values) and has no option to check one alone, so the
+  # job is not split by machine; what a run takes is on its page.
+  sources:
+    name: Generated files against their sources
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # clang-format at the version the generators format with, from the
+      # requirements every job installs.
+      - name: Python set-up
+        uses: ./.github/actions/python-setup
+
+      # RetroStack's hardware reference at the commit docs/README.md names
+      # ("Sources outside this repository"), and each KiCad board at the
+      # commit M1TestHarness/BoardMaps.h was generated from, which rule 22
+      # compares too. Public repositories, cloned without a token: their
+      # history without the files, then of the commit named only the files
+      # the generators read.
+      - name: The hardware reference and the KiCad boards
+        env:
+          TRS80_M1_INFO: ${{ runner.temp }}/TRS80_M1_Info
+          TRS80_KICAD: ${{ runner.temp }}/TRS80_Model_1
+        run: |
+          fetch() { # <repository> <commit> <folder> <path pattern>...
+            git clone --quiet --filter=blob:none --no-checkout \
+              "https://github.com/RetroStack/$1.git" "$3"
+            git -C "$3" sparse-checkout set --no-cone "${@:4}"
+            git -C "$3" checkout --quiet --detach "$2"
+            echo "$1 at $(git -C "$3" rev-parse HEAD)"
+          }
+          reference="$(sed -n 's/^| TRS80_M1_Info,.*| Commit .\([0-9a-f]\{7,40\}\).*/\1/p' docs/README.md)"
+          if [ -z "$reference" ]; then
+            echo "docs/README.md names no commit of TRS80_M1_Info." >&2
+            exit 1
+          fi
+          fetch TRS-80-Model-I-Info "$reference" "$TRS80_M1_INFO" /verify/ /netlists/exports/
+          boards="$(sed -n 's|^//   [A-Z]*: ||p' M1TestHarness/BoardMaps.h)"
+          if [ -z "$boards" ]; then
+            echo "M1TestHarness/BoardMaps.h names no KiCad board." >&2
+            exit 1
+          fi
+          while read -r folder at commit; do
+            case "$commit" in
+              *[!0-9a-f]*) commit="" ;;
+            esac
+            if [ "$at" != at ] || [ "${#commit}" -lt 7 ] || [ "${#commit}" -gt 40 ]; then
+              echo "M1TestHarness/BoardMaps.h: not \"<project> at <commit>\": $folder $at $commit" >&2
+              exit 1
+            fi
+            case "$folder" in
+              M1_G) repository=TRS-80-Model-I-G-E1 ;;
+              Keyboard_ALPS) repository=TRS-80-Model-I-Keyboard-ALPS ;;
+              Expansion_Interface_D) repository=TRS-80-Model-I-Expansion-Interface-Rev-D ;;
+              *)
+                echo "No repository is known for the KiCad project $folder." >&2
+                exit 1
+                ;;
+            esac
+            fetch "$repository" "$commit" "$TRS80_KICAD/$folder" '/KiCAD/*.kicad_pcb'
+          done <<BOARDS
+          $boards
+          BOARDS
+
+      # Every rule, with those three required: rule 10 compares the board
+      # models with the reference's netlists, rule 22 the board map with the
+      # KiCad boards; the formatting rules run as in the build workflow.
+      - name: Project rules, with the board models and the board map
+        env:
+          TRS80_M1_INFO: ${{ runner.temp }}/TRS80_M1_Info
+          TRS80_KICAD: ${{ runner.temp }}/TRS80_Model_1
+          CHECK_REQUIRE: format boards boardmap
+        run: sh scripts/check.sh
+
+      # Every fault of every machine through the probes and the tables again,
+      # compared with the committed tables and parts-coverage.md, where rule
+      # 11 compares a hash (test/README.md, "The fault dictionary").
+      - name: The fault tables computed again
+        run: python3 -B scripts/diagnosis/gen_dictionary.py --full-check
+
+  # Help's QR code and the board map's links lead to RetroStack's site, whose
+  # /h pages are not written yet (TODO.md, "Repository set-up"): the step is
+  # skipped until they answer and the repository variable SITE_HELP_PAGES is
+  # set to "live". The links are the ones the host tests hold the firmware to
+  # (test/test_qr_code, test/test_map_link).
+  site-links:
+    name: Help's link and a board map link
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: The site answers them
+        if: vars.SITE_HELP_PAGES == 'live'
+        run: |
+          curl -fsSIL --retry 3 -o /dev/null https://retrostack.github.io/h/
+          curl -fsSIL --retry 3 -o /dev/null 'https://retrostack.github.io/h/?v=1&b=g&p=Z1-3&s=E_'
 
   # The image's clang is what this job tests. The numbered label holds the
   # macOS major version; the Xcode, and with it clang, is the one the image

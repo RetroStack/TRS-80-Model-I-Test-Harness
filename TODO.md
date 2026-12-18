@@ -331,7 +331,10 @@ What only the owner can do, outside this repository. Each one blocks something h
       user guide (Help's QR code, `QrPicture.h`), `/h/?v=1&b=<board>&p=<parts>&s=<states>`
       opens the board with its parts coloured (the board map's links, `MapLink.h`). The
       links in `test/test_qr_code` and `test/test_map_link` are what they have to answer.
-      Until then both lead to a page that does not exist.
+      Until then both lead to a page that does not exist. Once they answer, set the
+      repository variable `SITE_HELP_PAGES` to `live` (Settings > Secrets and variables >
+      Actions > Variables): the weekly workflow's step that checks Help's link and a map
+      link runs from then on; it is skipped until then.
 
 ## For the library
 
