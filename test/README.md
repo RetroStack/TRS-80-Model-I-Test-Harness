@@ -43,9 +43,13 @@ TRS80_EMULATOR=/path/to/trs80 python3 scripts/emu_facts.py
 ```
 
 Without the emulator that script reports a skip and succeeds; it is not part of CI. The
-emulator is built from the same schematics as the hardware reference, so it corroborates a
-rule and does not prove it. One rule cannot be checked there at all: what the harness reads
-where nothing answers depends on the shield and the library, not on the Model I.
+emulator is RetroStack's, <https://github.com/RetroStack/TRS-80-Model-I-Emulator>, and
+`cargo build --release` there builds `target/release/trs80`; the script asks its `tool`
+command on the presets `base-4k`, `base-16k` and `ei-48k`, and last passed with its 0.3.0
+(1.8.0). The emulator is built from the same schematics as the hardware reference, so it
+corroborates a rule and does not prove it. One rule cannot be checked there at all: what the
+harness reads where nothing answers depends on the shield and the library, not on the
+Model I.
 
 ## The board model
 
@@ -83,7 +87,9 @@ Time exists only in the Expansion Interface: its 4 MHz oscillator turns over whe
 so (`run()`), and its timer counts that. A simulated second costs several real ones in this
 build, so the tests that need time take little of it.
 
-The generated files are committed. To write them again, or to check that they are current:
+The generated files are committed. To write them again, or to check that they are current,
+with a clone of the reference at the commit `docs/README.md` names
+([CONTRIBUTING.md](../CONTRIBUTING.md#checkouts-outside-this-repository) has the commands):
 
 ```sh
 TRS80_M1_INFO=/path/to/TRS80_M1_Info python3 -B scripts/boardsim/gen_board.py

@@ -58,14 +58,76 @@ the rules that passed, were skipped and failed, and names the last two:
 
 | Check | Here | Needs | Variable |
 | --- | --- | --- | --- |
-| Project rules | `sh scripts/check.sh` | clang-format 19.1.7 for rules 7, 10, 22 and 23; a checkout of the hardware reference for rule 10; the KiCad projects for rule 22; your library checkout for rules 6 and 15 | `CLANG_FORMAT`, `TRS80_M1_INFO`, `TRS80_KICAD`, `CHECK_REQUIRE` |
+| Project rules | `sh scripts/check.sh` | clang-format 19.1.7 for rules 7, 10, 22 and 23; a checkout of the hardware reference for rule 10 and the KiCad projects for rule 22 ([below](#checkouts-outside-this-repository)); the local Arduino libraries folder for rules 6 and 15 | `CLANG_FORMAT`, `TRS80_M1_INFO`, `TRS80_KICAD`, `CHECK_REQUIRE` |
 | PlatformIO build, the packages it resolved, budgets and size report | `pio run -e mega2560_ci`, `pio pkg list -e mega2560_ci`, then `sh scripts/size_check.sh <avr-size> <elf>` and `sh scripts/size_report.sh <avr-size> <elf>` | - | - |
 | Host tests, plain and with sanitizers | `pio test -e native`, `pio test -e native_asan` | - | - |
-| Arduino IDE build of the nine displays, no warning in the sketch's files; the release's images are built the same way | `arduino-cli compile --fqbn arduino:avr:mega M1TestHarness`, the display chosen in `config.h`; CI's command, with its warnings and ids, is `scripts/arduino_compile.sh`. The displays are those `config.h` can build: rule 21 holds build.yml's matrix, release.yml's loop and its notes' table of files, and README's table to them | arduino-cli with the core and libraries of `.github/actions/arduino-setup` | - |
+| Arduino IDE build of the nine displays, each with no warning in the sketch's files; the release's images are built the same way | `arduino-cli compile --fqbn arduino:avr:mega M1TestHarness`, the display chosen in `config.h`; CI's command, with its warnings and ids, is `scripts/arduino_compile.sh`. The displays are those `config.h` can build: rule 21 holds build.yml's matrix, release.yml's loop and its notes' table of files, and README's table to them | arduino-cli with the core and libraries of `.github/actions/arduino-setup` | - |
 | Simulated bench, short set, on both images; its own test | `FIRMWARE_HEX=<image> sh sim/run.sh short`, `sh sim/selftest.sh` | simavr, which `sim/run.sh` builds the first time; a Level II ROM for two scenarios, skipped without it | `FIRMWARE_HEX`, `TRS80_M1_ROM` |
 | Simulated bench, the oled set, on the SSD1306 and SH1106 images of the Arduino IDE build | `HARNESS_DISPLAY=<display> FIRMWARE_HEX=<image> sh sim/run.sh oled`, the ELF beside the image | as the bench | `HARNESS_DISPLAY`, `FIRMWARE_HEX` |
 | Weekly: the long set, cppcheck as a report, and the host tests on macOS, built with clang | `FIRMWARE_HEX=.pio/build/mega2560_ci/firmware.hex sh sim/run.sh long`, `pio check -e mega2560_ci`, `pio test -e native` | as the bench | `FIRMWARE_HEX` |
 | Weekly: the generated files against their sources - rules 10 and 22 with the reference and the KiCad boards, and the fault tables computed again | `CHECK_REQUIRE="format boards boardmap" sh scripts/check.sh`, `python3 -B scripts/diagnosis/gen_dictionary.py --full-check` | the hardware reference at the commit `docs/README.md` names and the KiCad boards at those `M1TestHarness/BoardMaps.h` names (public; the job clones them); clang-format 19.1.7; about an hour on 16 threads, some hours on CI's 4 | `TRS80_M1_INFO`, `TRS80_KICAD`, `CHECK_REQUIRE` |
+
+### The rules of check.sh
+
+Each rule is explained where it stands in `scripts/check.sh`; in short:
+
+| Rule | What it holds |
+| --- | --- |
+| 1, 2 | Sources and documents are ASCII, with LF line endings |
+| 3 | Every screen source is in `arduino_ide_includes.h`, and nothing else is |
+| 4 | No home folder of a machine in a tracked file |
+| 5 | Both build paths build the library commit `platformio.ini` pins, and the board models and panels name it |
+| 6 | The library in the local Arduino libraries folder, if there is one, is a clean checkout of that commit |
+| 7 | Sources are formatted by clang-format 19.1.7 |
+| 8 | The firmware, the changelog, README and the user guide state one version |
+| 9 | The workflows build the library at `platformio.ini`'s commit and write none of their own |
+| 10 | The board models are what `gen_board.py` writes from the reference's netlists |
+| 11 | The fault tables are as new as their sources |
+| 12 | Edge connector pin 39 is only read, in `EdgePin39.h` |
+| 13 | The Python tools pass their own tests |
+| 14 | Refresh, raw bus holds and the relay's pins only where `docs/constraints.md` allows them |
+| 15 | The other libraries in the local Arduino libraries folder are the versions CI installs |
+| 16 | Every host test is listed in its program's `main()` |
+| 17 | The bench's table of menus has the firmware's rows; rows, the oscilloscope bar's cells, titles and footers fit their limits |
+| 18 | The console changes pages only through `setAutoClearPaging()` and `Paging::newPage()` |
+| 19 | Generated files match `scripts/generated.sha256` |
+| 20 | Log lines follow conventions 3.1 to 3.3; scenarios expect verdicts with their level and only lines the firmware can write |
+| 21 | Every pin and every list of displays agrees wherever it is written |
+| 22 | The board map is what `gen_board_map.py` writes from the KiCad boards |
+| 23 | The packed texts are what `gen_texts.py` writes from the `TX()` texts |
+| 24 | No identifier is named after a limits macro of C2x or POSIX |
+| 25 | Every `ram used below` asks the figure `scripts/size_check.sh` budgets by, and every scenario says what it expects of the refresh |
+| 26 | The firmware's texts use the words of conventions 2.1 and end no sentence in "!" |
+| 27 | Under `screens/` a `#define` is a header's guard or is `#undef`'d in its file |
+| 28 | Every header of the firmware is guarded by `<FILE_NAME>_H` |
+| 29 | Ports A, C and F are written only where `M1TestHarness.ino` lets the bus go |
+| 30 | `gen_dictionary.py`'s `SOURCES` are what the fault tables' tools include |
+| 31 | The workflows pin every action to a commit, limit the token and paste no event text into a script |
+
+### Checkouts outside this repository
+
+Rules 10 and 22, and the generators of the board models and the board map, read RetroStack's
+public repositories of the Model I's hardware, at the commits `docs/README.md` and
+`M1TestHarness/BoardMaps.h` name (the weekly workflow clones the same). In a folder outside
+this repository:
+
+```sh
+git clone --filter=blob:none https://github.com/RetroStack/TRS-80-Model-I-Info TRS80_M1_Info
+git -C TRS80_M1_Info checkout -q bb8a80c
+mkdir TRS80_Model_1
+git clone --filter=blob:none https://github.com/RetroStack/TRS-80-Model-I-G-E1 TRS80_Model_1/M1_G
+git -C TRS80_Model_1/M1_G checkout -q 9b7a6ad
+git clone --filter=blob:none https://github.com/RetroStack/TRS-80-Model-I-Keyboard-ALPS TRS80_Model_1/Keyboard_ALPS
+git -C TRS80_Model_1/Keyboard_ALPS checkout -q 7875a89
+git clone --filter=blob:none https://github.com/RetroStack/TRS-80-Model-I-Expansion-Interface-Rev-D TRS80_Model_1/Expansion_Interface_D
+git -C TRS80_Model_1/Expansion_Interface_D checkout -q 733c834
+export TRS80_M1_INFO="$PWD/TRS80_M1_Info" TRS80_KICAD="$PWD/TRS80_Model_1"
+```
+
+The KiCad projects keep the folder names the generator looks for: `M1_G`, `Keyboard_ALPS`
+and `Expansion_Interface_D` (some 420 MB together). With both variables set, `sh scripts/check.sh` runs rules 10
+and 22 instead of skipping them. RetroStack's emulator, which `scripts/emu_facts.py` asks,
+is <https://github.com/RetroStack/TRS-80-Model-I-Emulator> (`test/README.md`).
 
 ## Generated files
 
@@ -77,9 +139,9 @@ and every step after it.
 
 | Files | Generator | Needs |
 | --- | --- | --- |
-| `test/support/boardsim/boards/Board*.h` | `python3 -B scripts/boardsim/gen_board.py` | `TRS80_M1_INFO`, clang-format |
+| `test/support/boardsim/boards/Board*.h` | `python3 -B scripts/boardsim/gen_board.py` | `TRS80_M1_INFO` ([above](#checkouts-outside-this-repository)), clang-format |
 | `M1TestHarness/dictionaries/Dictionary*.h`, `docs/reference/parts-coverage.md` | `python3 -B scripts/diagnosis/gen_dictionary.py` | clang-format; about an hour on all cores |
-| `M1TestHarness/BoardMaps.h` | `python3 -B scripts/boardmap/gen_board_map.py` | `TRS80_KICAD` (the folder of RetroStack's KiCad projects of the Model I), clang-format; rule 22 |
+| `M1TestHarness/BoardMaps.h` | `python3 -B scripts/boardmap/gen_board_map.py` | `TRS80_KICAD` (the folder of RetroStack's KiCad projects of the Model I, [above](#checkouts-outside-this-repository)), clang-format; rule 22 |
 | `test/test_qr_code/vectors.h` | `scripts/qr/make_vectors.py`, run with a Python that has qrcodegen 1.8.0 and qrcode 8.2 (its docstring) | clang-format |
 | `M1TestHarness/PackedTexts.h`, `PackedTexts.cpp`, `test/test_packed_text/texts.h` | `python3 -B scripts/texts/gen_texts.py`, after adding, rewording or removing a `TX("...")` text | clang-format; rule 23 |
 | `scripts/generated.sha256` | `python3 -B scripts/generated_manifest.py --write` | after any of the above but the packed texts |

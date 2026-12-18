@@ -5,7 +5,10 @@
 
 TRS80_KICAD is the folder that holds RetroStack's KiCad projects of the Model I,
 each a repository of its own: M1_G (the Rev G main board), Keyboard_ALPS and
-Expansion_Interface_D. Their .kicad_pcb files are read where they are.
+Expansion_Interface_D. Their .kicad_pcb files are read where they are. They are
+https://github.com/RetroStack/TRS-80-Model-I-G-E1, -Keyboard-ALPS and
+-Expansion-Interface-Rev-D, cloned under those folder names at the commits
+BoardMaps.h names (CONTRIBUTING.md, "Checkouts outside this repository").
 
 For each board: its outline (the box around Edge.Cuts) and, for every part
 the parts ledger has on it, the box around the part's courtyard and pads -

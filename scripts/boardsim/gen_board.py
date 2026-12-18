@@ -6,7 +6,10 @@
 
 The netlists are those of RetroStack's hardware reference (TRS80_M1_Info,
 netlists/exports/<board>.net); they are read where they are and not copied
-into this repository. Its parser, verify/netlist.py, is used as it is.
+into this repository. Its parser, verify/netlist.py, is used as it is. The
+reference is https://github.com/RetroStack/TRS-80-Model-I-Info, cloned at the
+commit docs/README.md names (CONTRIBUTING.md, "Checkouts outside this
+repository").
 
 What comes out is data, not code: every net, every part, and every part
 broken into the elements parts.py describes, with the net each of their pins

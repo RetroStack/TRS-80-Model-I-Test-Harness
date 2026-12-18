@@ -22,10 +22,24 @@ The bench builds `../M1TestHarness` with the TRS-80 Model I library checkout at
 
 Elsewhere, change `libraries` in `[firmware]` and in `[workspace]` to where the checkout is.
 A library the bench names that is not there is left out, and arduino-cli then takes the copy
-in your Arduino `libraries` folder, which may be another commit: the boot log's `library`
-line says which version was built. The display, BusIO and SD libraries come from that
-folder as for the Arduino IDE build ([README.md](../README.md), "Building with the Arduino
-IDE"). The Model I needs its ROM images: Patchbay's Settings, Folders, Model I ROMs.
+in your Arduino `libraries` folder, which may be another commit. The display, BusIO and SD
+libraries come from that folder as for the Arduino IDE build ([README.md](../README.md),
+"Building with the Arduino IDE"). The Model I needs its ROM images: Patchbay's Settings,
+Folders, Model I ROMs.
+
+Patchbay builds whatever commit the library's checkout is on and does not say which: it
+passes neither id, so the boot log reads
+`Boot: build dev (Arduino), library <version> unknown`, and a version can be shared by two
+commits. CI builds and tests against the commit `platformio.ini` pins, `7551221` (2.2.1,
+[README.md](../README.md)), and the library's pin map has changed between commits. From
+this folder, the first line says which commit Patchbay builds; the second puts the pinned
+commit in a worktree beside the checkout, which `libraries` can then name, for the build CI
+tested:
+
+```sh
+git -C ../../../Arduino_M1_Library rev-parse --short HEAD
+git -C ../../../Arduino_M1_Library worktree add ../Arduino_M1_Library-7551221 7551221
+```
 
 ## Opening it
 
@@ -59,7 +73,8 @@ so give it the same line there:
 
 - **Bus Check ends FAIL.** With `TEST*` held, Patchbay's Model I reads the data lines,
   several address lines and the six strobes as stuck high, and Target hears nothing move on
-  `RAS*` and `RD*`. Firmware 1.3.0 with library 1.4.0 shows the same verdict. It is how
+  `RAS*` and `RD*`. That was recorded with firmware 1.3.0 (3 December 2026), on the library
+  checkout of that day and on library 1.4.0 alike. It is how
   Patchbay models the bus under `TEST*`, not a fault of the harness or of the library: the
   simulated bench and a real machine are the reference for the bus checks. Any button after
   the result leads to the main menu.

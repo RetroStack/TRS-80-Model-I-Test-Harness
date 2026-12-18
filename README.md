@@ -134,8 +134,9 @@ pio run -e mega2560 -t upload      # the library is taken from ~/Documents/Ardui
 
 `workbench/M1TestHarness.wbench` runs the firmware in Patchbay, a simulator, on a
 Mega with the M1 Shield, the ST7789 320x240, the joystick and a 16K Model I. It builds from
-the library checkout beside this repository; [workbench/README.md](workbench/README.md) says
-where that has to be and what Patchbay shows that a Model I would not.
+the library checkout beside this repository, at whatever commit it is on;
+[workbench/README.md](workbench/README.md) says where that has to be, how to build the
+commit CI tests, and what Patchbay shows that a Model I would not.
 
 ### Build options
 
@@ -154,19 +155,20 @@ arduino-cli compile --fqbn arduino:avr:mega \
 | `HARNESS_BOOT_LOGO_MS` | 5000 | How long the logo is shown |
 
 The shield's joystick, an optional module, is found at power-on and used where it is. The
-board map is on the colour panels, not on the 128x64 ones. Before 1.7.0 the cassette tests,
-the crosstalk check, the debug lines and the joystick each had an option; a build that still
-sets one stops with an error that says so.
+board map is on the colour panels, not on the 128x64 ones. Before 1.7.0 there were options
+for these: `HARNESS_EXPERIMENTAL` (the cassette tests and the crosstalk check),
+`HARNESS_DEBUG` (the debug lines), `HARNESS_ENABLE_JOYSTICK` and `HARNESS_BOARD_MAP`. A
+build that still sets one stops with an error that says what replaced it.
 
 ## Using it
 
 Have the Model I switched on when the harness starts, and let it reach its prompt. After the
-logo the harness says what it finds on the cable - a Model I, one with an Expansion
-Interface, an interface alone, nothing - then checks the bus - it asks you to press RESET on
-the Model I - detects the DRAM size and the lower-case modification, and opens the main
-menu. Each step moves on by itself or on a button; MENU on the welcome
-screen goes straight to the menu. If the Model I was off, the bus check says so, and
-"Bus Check" in the main menu runs it again.
+logo and a welcome screen the harness says what it finds on the cable - a Model I, one with
+an Expansion Interface, an interface alone, nothing - then checks the bus - it asks you to
+press RESET on the Model I - detects the DRAM size and the lower-case modification, and
+opens the main menu. Each step moves on by itself or on a button; MENU on the welcome screen
+goes straight to the menu. If the Model I was off, the bus check says so, and "Bus Check" in
+the main menu runs it again.
 
 MENU goes back; where it does something else the screen says so. A full page waits: any
 button shows the rest, and does nothing else. In a menu UP and DOWN move and LEFT, RIGHT or
@@ -191,7 +193,8 @@ the buttons do there.
 | Shield Test | The harness's own buttons and LED |
 | Help | A QR code to the user guide, and what the LED's colours mean |
 
-A result is PASS, FAIL or INCONCLUSIVE - not shown either way. The LED says the same: blue
+A result is PASS, FAIL or INCONCLUSIVE. INCONCLUSIVE means the test could not tell either
+way: it is not a pass. The LED says the same: blue
 while a test works or the bus is held, yellow when you are asked to do something or a result
 is inconclusive, green for pass, red for fail.
 
@@ -226,6 +229,7 @@ can damage hardware goes through [SECURITY.md](SECURITY.md) instead.
 | [docs/constraints.md](docs/constraints.md) | What the hardware and the toolchain do not forgive. Binding for every change |
 | [docs/reference/parts-coverage.md](docs/reference/parts-coverage.md) | Part by part: which faults the tests see, which they cannot, and which parts no test tells apart |
 | [docs/simulated-bench.md](docs/simulated-bench.md) | The firmware image run against models of the boards: what that shows and what it cannot |
+| [test/README.md](test/README.md) | The host tests, the board models and the fault dictionary: how to run them and what they cannot see |
 | [docs/conventions.md](docs/conventions.md) | The wording of screens and log lines, the code conventions |
 | [docs/README.md](docs/README.md) | The design documents: where the harness is going |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | The two build paths and what a change needs |
