@@ -228,7 +228,7 @@ and button, and the three dots are the writer's to get right.
 | HIGH, LOW, Float | Active/Inactive, on/off, Hi-Z | The level on a line. The two driven levels are upper case |
 | Yes, No | Enabled/Disabled | Whether hardware is fitted or was detected |
 | On, Off | Active/Inactive | A switch the operator sets |
-| `<` | `*`, `>` | Marks the current choice in a list |
+| `<` | `*`, `>` | Marks the current choice in a list. One exception: the oscilloscope's pop-up marks it with `>` before the option (section 2.4) |
 | `13KB*` | | A `*` after a value: it was detected and is not one of the standard choices |
 
 A result is one of three words, in upper case, wherever it appears:
@@ -383,8 +383,9 @@ highlighted one inverted, a greyed one dim; `<` and `>`
 mark that there are more. `LT` and `RT` walk along it and `SEL` acts on the highlighted
 cell or opens its pop-up, a framed list of the cell's options above the bar, with the
 current one marked `>`. On a panel without a footer the bar is shown on demand, in the band
-the library's notifications use, and goes 5 seconds after the last key. A notification keeps
-the band on every panel until it goes, and the bar is drawn again then (`ScopeBar::drawnNow()`).
+the library's notifications use, and goes 5 seconds after the last button press. A
+notification keeps the band on every panel until it goes, and the bar is drawn again then
+(`ScopeBar::drawnNow()`).
 
 `Hint::back()` and the footer of a menu, `setMenuFooter()`, are in `Texts.h`. On a panel 128
 pixels high or lower the library draws no footer; its paging prompt, notifications and dialogs

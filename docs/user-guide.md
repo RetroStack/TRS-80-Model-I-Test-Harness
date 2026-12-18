@@ -39,8 +39,8 @@ This describes firmware 1.8.0.
 - **On an Expansion Interface**, the cable goes onto its bus connector (`J2`), where the
   Model I's cable goes - never onto its outward connector (`J3`) on the other side, where the
   interface drives the bus itself. See [Exp Interface](#exp-interface).
-- Have the Model I switched on when the harness starts: its first step is a check of the
-  bus.
+- Have the Model I switched on when the harness starts: its first steps listen on the bus,
+  then check it.
 - **Connect the serial terminal before you start, if you want a report.** Opening the Mega's
   USB port normally restarts it (the port's DTR line resets the board), and a restart runs
   the start-up checks again. Some terminals can open the port with DTR off; then it does not
@@ -77,7 +77,9 @@ panel says instead which row is selected, at the right of the title: `7/15`.
 
 On every other screen the line at the bottom says what the buttons do there, as
 `button:what` - `M:Back`, `RT:Start`, `UP/DN:Page`. `M` is MENU, `LT` `RT` `UP` `DN` the
-direction buttons, `SEL` SELECT. A hint that begins with "Hold" needs the button held down,
+direction buttons, `SEL` SELECT; two with a `/` between them, as `UP/DN`, are either of the
+two, `DIR` is the four direction buttons where they move something the way they point, and
+`Any` is any button. A hint that begins with "Hold" needs the button held down,
 because the harness is busy and only looks at it now and then. Displays 128 pixels high or
 lower have no such line; the screen says it in its text, and while a run holds the bus -
 a RAM test, Cass. Tests, ROM Dump, a song - its title reads `Hold M:Stop`.
@@ -301,7 +303,8 @@ running", "Data bus... done", and what it read in brackets goes on the line unde
    time against the pull-ups on the others and notes the lines that follow it - a bridge
    between two of them, a solder splash, a crushed ribbon. It takes some 30 milliseconds.
    It never pulls a write strobe, so a bridge between `WR*` and `OUT*` is not seen. A pair it
-   finds is inconclusive, not a failure, until the check has been confirmed on machines.
+   finds is inconclusive, not a failure, until the check has been confirmed on machines: the
+   page lists the pairs and says "This check is experimental."
    [Diagnosis](#diagnosis) and the report say the pairs the last Bus Check found.
 5. **TEST\* release.** The harness lets go of `TEST*` and checks that it returns HIGH.
 6. **Reset button.** You have five seconds to press and release RESET on the Model I. The
@@ -413,9 +416,9 @@ Diagnosis it stays on the screen until you press a button.
 | Lowercase Mod | Whether the machine stores bit 6 of video RAM. "INCONCLUSIVE" keeps the setting as it was |
 | DRAM Detected | How much dynamic RAM answers from `0x4000` up, or "none". A line "8000 answers, wrong bits 0x08" under it: where the count stopped there is memory, but with those bits wrong - a bad chip, not the end of memory. A line "6000 repeats 4000": from there the memory answers with the cells of the block it names - an address line that does not reach the chips, or the multiplexer that gives it to them, not a chip. "Memory above 16K, Target says no interface." where more than 16K answers and [Target](#target) is Model I or not set: a 48K main board, or an interface Target did not see - the ledger then judges that memory by the table of the main board alone, which can clear a faulty part. Set Target to Model I + EI if an interface is on the cable |
 | Quick probes | A short look at everything the bus reaches, while the bus is held anyway: is the ROM's place driven and the gap behind it silent, does each bit of video RAM and of each 16K of DRAM keep what is written, does port FF answer, is the keyboard at rest. "28 passed", or "1 of 28 failed". They decide nothing on this screen; what they found goes to the parts ledger, which says which parts it clears and which it puts under suspicion |
+| 3000-37DF, Edges | Between the ROM and the keyboard nothing answers (`3400-37DF` on a Japanese board, whose ROM socket D is at `3000`). Sixteen addresses there are read eight times each: "quiet", or how many of them read differently from one read to the next - something that drives now and then. The edges: the ROM's last byte and the first and last of video RAM drive all eight lines, the gap's first and last byte none - "as on a stock board", or "odd, see log". Shown, not judged: the quick probes ask the gap already. On a TEC board the edges say "not judged": its pull-up pack makes every line read as driven, and the quick probes do not count the ROM's place or the gap there either. `37E0-37FF` is never read here |
 | ROM | The ROM set, if its checksums are in the library's table |
 | Char Mode | 64 or 32 characters to the line, as the machine reports it |
-| 3000-37DF, Edges | Between the ROM and the keyboard nothing answers (`3400-37DF` on a Japanese board, whose ROM socket D is at `3000`). Sixteen addresses there are read eight times each: "quiet", or how many of them read differently from one read to the next - something that drives now and then. The edges: the ROM's last byte and the first and last of video RAM drive all eight lines, the gap's first and last byte none - "as on a stock board", or "odd, see log". Shown, not judged: the quick probes ask the gap already. On a TEC board the edges say "not judged": its pull-up pack makes every line read as driven, and the quick probes do not count the ROM's place or the gap there either. `37E0-37FF` is never read here |
 | DRAM Configured | The size the DRAM tests and viewer will use. Every detection sets it until you set it in the DRAM menu; from then on it is yours. "(assumed)" when it is not what answered: no DRAM answered and the standard 16 KB was taken, or a chip with a wrong bit, or memory that repeats, ended the count and its 16K bank is counted in, so that the tests reach it |
 
 The page opens with the result, `=== RESULT: PASS ===` when every probe of a setting
@@ -669,8 +672,9 @@ What a swap cannot do:
   gates than the new one.
 - **It knows no sockets.** On an original board most chips are soldered. Then the suspects
   are as far as the harness goes.
-- **It does not survive the harness being switched off**, and clearing the ledger, another
-  Target or another Board Rev forget it.
+- **After a reset or a power cycle of the harness it comes back only through Diagnosis's
+  question** - RIGHT keeps the stored results, the swap with them (1.8.0) - and clearing the
+  ledger, another Target or another Board Rev forget it.
 
 Two headings appear only when there is something under them. *Failed, and no part explains
 it*: no single fault of the model fits. *Comes and goes*: the same question has passed once
@@ -830,16 +834,8 @@ How to read it:
 
 Needs the Model I's cassette cable connected to the shield.
 
-- **Song Player** - plays a tune on the Model I's cassette output. It shows how far it is;
-  hold MENU to stop - on a panel without a footer the title says `Hold M:Stop` while it
-  plays. **DRAM is not refreshed while a tune plays**: the machine's memory is lost, and
-  after the first tune of a visit a notice says "Power-cycle Model I".
-- **Motor Relay** - switches the cassette motor relay, which you can hear click. It is
-  switched off again when you leave the menu. Where the bus is not available then, it stays
-  on: the log says `Cassette: motor relay left On, bus not available`, and the row shows On
-  when you come back.
-- **Cass. Tests** - experimental, and its screen says so. Eleven steps over the relay, the
-  three voltage levels of the
+- **Cass. Tests** - experimental, and its screen says so before the run and after it. Eleven
+  steps over the relay, the three voltage levels of the
   output and the input, through the cassette cable with no recorder on it, plugged into the
   Model I's own socket: an Expansion Interface's cassette sockets go through its relay,
   which the harness does not switch. **RIGHT starts it** (`RT:Start`); hold MENU to stop it.
@@ -850,6 +846,15 @@ Needs the Model I's cassette cable connected to the shield.
   INCONCLUSIVE. The result stays beside
   the row, and in the report as `cassette=`. The two steps without a check log the input
   flip-flop after each pulse rate and each level, a `1` where it was set.
+- **Song Player** - eight tunes to choose from, each played on the Model I's cassette
+  output. It shows how far it is; hold MENU to stop - on a panel without a footer the title
+  says `Hold M:Stop` while it plays. **DRAM is not refreshed while a tune plays**: the
+  machine's memory is lost, and after the first tune of a visit a notice says "Power-cycle
+  Model I".
+- **Motor Relay** - switches the cassette motor relay, which you can hear click. It is
+  switched off again when you leave the menu. Where the bus is not available then, it stays
+  on: the log says `Cassette: motor relay left On, bus not available`, and the row shows On
+  when you come back.
 
 ## Video
 
@@ -977,8 +982,8 @@ Opening this menu hands the bus pins to these two tools; leaving it gives them b
   The bar holds 6 cells on a 480-pixel panel down to 1 on a 128-pixel one, with `<` or `>`
   where there are more. On the 128x64 panels and the 160x128 one, which have no footer, it is
   shown on demand: the first `LT`, `RT` or `SEL` only shows it over the bottom of the plot,
-  and it goes 5 seconds after the last key. On an interface's outward connector the bar
-  offers Hold, Clear and Log only.
+  and it goes 5 seconds after the last button press. On an interface's outward connector
+  the bar offers Hold, Clear and Log only.
 - **Signal Gen** - sets bus lines by hand: each control line floating, LOW or HIGH, and a
   pattern on the address and data bus. **This drives the Model I's bus directly.** With the
   test signal on, the CPU is off the bus and DRAM is not refreshed. It stays on when you go
@@ -1279,8 +1284,10 @@ The format is described in [conventions.md](conventions.md), section 3.
   lose data although they are refreshed, not cells that would fail without refresh.
 - **ROM identification** knows the ROM sets in the library's table. A set it does not know
   is "not recognised", which is not a fault.
-- **Settings and results are not saved.** After a power cycle of the harness the board
-  revision is unknown again and detection runs again.
+- **Not everything is kept over a reset.** Board Rev, the DRAM size you chose and TESTMod
+  are kept, and the results come back when you keep them on Diagnosis (1.8.0); Target is asked
+  again at every start, the lower-case modification and the lines Bus Check found held
+  start afresh, and the start's checks run again.
 - **Displays.** Every display option is compiled, but the layouts for the smaller ones are
   computed from the display's size, not checked on the panel. Displays 128 pixels high or
   lower show no footer: the ST7735 (160 x 128) and the two 128 x 64 panels. A notification
@@ -1288,8 +1295,8 @@ The format is described in [conventions.md](conventions.md), section 3.
   and the oscilloscope show theirs that way, while the screens that print text say it in a
   line of their own instead.
 - **Cassette tests and the crosstalk check are experimental.** Their limits come from the
-  circuit diagrams and have not been confirmed on machines; their screens say so, and what
-  the crosstalk check finds is inconclusive.
+  circuit diagrams and have not been confirmed on machines. The cassette tests' screen says
+  so, and the crosstalk check says so when it finds a pair, which is inconclusive.
 - **The joystick is found at power-on**, and this has not been tried on a shield yet. A
   stick held down and to the right while the harness starts is not found: start it with the
   stick at rest.
@@ -1298,8 +1305,8 @@ The format is described in [conventions.md](conventions.md), section 3.
   On any other board - Rev A, the Japanese boards, a Rev D or E with an interface - Diagnosis
   lists what failed and names no part.
 - **A swap is judged for one fault at a time.** Two faults that change together, or a
-  partner whose chip is bad in a gate its old place did not use, can lead it astray. It
-  is remembered only while the harness stays on.
+  partner whose chip is bad in a gate its old place did not use, can lead it astray. After
+  a reset it comes back only when you keep the stored results on Diagnosis (1.8.0).
 - **Nothing since 1.1.0 has met a machine.** Versions up to 1.0.x ran on the author's
   Model I. From the 1.1.0 sweep on - the parts ledger and its swap, Target, the revision
   hints and the Expansion Interface checks among it - the firmware was run against models of

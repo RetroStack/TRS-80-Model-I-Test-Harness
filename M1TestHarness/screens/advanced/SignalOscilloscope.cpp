@@ -496,7 +496,7 @@ void SignalOscilloscope::loop() {
     _popUpStale = _popUpOpen;
   }
 
-  // The bar on a panel without a footer goes a while after the last key -
+  // The bar on a panel without a footer goes a while after the last press -
   // not while a pop-up is open.
   if (!_hasFooter() && _barShown && !_popUpOpen &&
       Timing::elapsed(millis(), _barShownAt, BAR_SHOWN_MS)) {

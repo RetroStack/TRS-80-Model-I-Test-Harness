@@ -14,9 +14,9 @@ models of the boards made from their schematics
 ([docs/simulated-bench.md](docs/simulated-bench.md)). That covers what is new since 1.1.0 -
 the parts ledger and its swap of a suspect, what is on the cable, the Expansion Interface
 checks, the board map. It has not been tried on every board revision or every display it can be built
-for, and two of its tests - the cassette tests and the bus check's crosstalk check - are
-experimental and say so on their screens. What changed and when is in [CHANGELOG.md](CHANGELOG.md); what is
-unfinished is in [TODO.md](TODO.md).
+for, and two of its tests are experimental and say so: the cassette tests on their screen,
+the bus check's crosstalk check when it finds a pair. What changed and when is in
+[CHANGELOG.md](CHANGELOG.md); what is unfinished is in [TODO.md](TODO.md).
 
 ## Read this before you connect it
 
@@ -169,9 +169,9 @@ screen goes straight to the menu. If the Model I was off, the bus check says so,
 "Bus Check" in the main menu runs it again.
 
 MENU goes back; where it does something else the screen says so. A full page waits: any
-button but SELECT shows the rest. In a menu UP and DOWN move and LEFT, RIGHT or SELECT opens the
-row or changes its setting. On the other screens the bottom line says what the buttons do
-there.
+button shows the rest, and does nothing else. In a menu UP and DOWN move and LEFT, RIGHT or
+SELECT opens the row or changes its setting. On the other screens the bottom line says what
+the buttons do there.
 
 | Main menu | What is behind it |
 | --- | --- |

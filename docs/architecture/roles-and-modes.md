@@ -201,7 +201,7 @@ stands where a `RoleConsole` was to go. What a stored role would add to it:
   EI Revision:   Rev D
   TESTMod fix:   not applied
 
-  Starting in 5 ... press any key to change
+  Starting in 5 ... press any button to change
 ```
 
 - Stored config valid -> 5-second countdown, no friction in the common case.
