@@ -371,25 +371,30 @@ restarts the Mega, Char Mode's read-back, Target on the bare cable, and the joys
 
 What only the owner can do, outside this repository. Each one blocks something here.
 
-- [ ] Push library commit `7551221` (2.2.1) to RetroStack/TRS-80-Model-I-Arduino-Library - a
-      fast-forward of its `main` - and tag it `2.2.1`: CI's set-up, README's install steps
-      and `pio run -e mega2560_ci` need it (1.7.0). Until then CI fails at its set-up.
-- [ ] Enable private vulnerability reporting (repository Settings > Code security): SECURITY.md
-      and the issue form's contact link send damage reports there.
-- [ ] Create the labels `hardware`, `rom` and `field-run` (Issues > Labels): the forms for a
+- [x] Push library commit `7551221` (2.2.1) to RetroStack/TRS-80-Model-I-Arduino-Library and
+      tag it `2.2.1`: CI's set-up, README's install steps and `pio run -e mega2560_ci` take
+      it from there (1.7.0). Done; the tag since 19 December 2026.
+- [x] Enable private vulnerability reporting (repository Settings > Code security): SECURITY.md
+      and the issue form's contact link send damage reports there. Done 19 December 2026.
+- [x] Create the labels `hardware`, `rom` and `field-run` (Issues > Labels): the forms for a
       board variant, an unknown ROM set and a run on a machine set them, and a form does not
-      create a label that is missing. Until then those issues arrive unlabelled.
-- [ ] Before the first tag, set what protects a release (CONTRIBUTING.md, "Releases", with
+      create a label that is missing. Done 19 December 2026.
+- [x] Before the first tag, set what protects a release (CONTRIBUTING.md, "Releases", with
       the commands that show it): the environment `release` with a required reviewer and
       the tags `v*.*.*` only; a ruleset on `refs/tags/v*` that restricts creations to the
       maintainer and admin roles, and a second that restricts updates and deletions with no
-      bypass; immutable releases. Then run the release workflow by hand once (a dry run).
-      Until then the first publishing creates the environment unprotected, and a release
-      tag can be moved or deleted.
+      bypass; immutable releases. Done 19 December 2026.
+- [ ] Before the first tag, run the release workflow by hand once (Actions > Release > Run
+      workflow): a dry run, whose artefact `release-files` holds what a release would
+      publish.
 - [ ] Write and deploy the `/h` and `/h/?v=1` pages of RetroStack's site: `/h/` leads to the
       user guide (Help's QR code, `QrPicture.h`), `/h/?v=1&b=<board>&p=<parts>&s=<states>`
       opens the board with its parts coloured (the board map's links, `MapLink.h`). The
       links in `test/test_qr_code` and `test/test_map_link` are what they have to answer.
+      Written: the site's `main` has them since 19 December 2026, and its tests open both
+      links. Not deployed: that first deploy stopped at its set-up, where `ubuntu-latest`
+      is now Ubuntu 26.04 and Playwright 1.57 installs no Chromium on it. The site's
+      workflows need `ubuntu-24.04` (or a newer Playwright), then a deploy.
       Until then both lead to a page that does not exist. Once they answer, set the
       repository variable `SITE_HELP_PAGES` to `live` (Settings > Secrets and variables >
       Actions > Variables): the weekly workflow's step that checks Help's link and a map

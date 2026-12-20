@@ -20,13 +20,12 @@ budget (Footprint, below).
   simulated bench. A run on yours, healthy or not, is what the issue form "I ran it on a
   machine" asks for (README, its status).
 - **Your library copy has to be the library's tag 2.2.1, commit `7551221`** (README,
-  "Building with the Arduino IDE"). That commit is not on GitHub yet: until it is, CI fails
-  at its set-up, as it has since 4 December, and a build anywhere else has no library to
-  take ([TODO.md](TODO.md), "Repository set-up").
+  "Building with the Arduino IDE"), whose archive README links. Both are on the library's
+  GitHub repository, the tag since 19 December.
 - **Help's QR code and the board map's links lead to a page that does not exist.** 1.6.0
-  said those pages would go live when RetroStack's site was next deployed; the site has no
-  such pages - they have to be written first (TODO.md, "Repository set-up"). Until then the
-  user guide is read on GitHub ([troubleshooting](docs/troubleshooting.md)).
+  said those pages would go live when RetroStack's site was next deployed; they are written
+  now, on the site's `main`, but not deployed yet (TODO.md, "Repository set-up"). Until then
+  the user guide is read on GitHub ([troubleshooting](docs/troubleshooting.md)).
 - **Newer display libraries and AVR core.** Building it yourself, install Adafruit GFX
   Library 2.0.1 - a new major version - with the panel's driver at its new version, and the
   "Arduino AVR Boards" 1.8.8 (README). No panel has shown a picture drawn with them yet.
@@ -1687,13 +1686,22 @@ Measured for 1.8.0 on 17 December 2026 ([docs/README.md](docs/README.md#build-fo
   each Arduino leg and the release build, 355 min for the weekly long set. They had the 45,
   40, 60 and 240 min of a short set of about 60 quick scenarios; the short set is 116 now,
   2 h 6 min of the Mega's time (`docs/simulated-bench.md`).
+- The release notes are the changelog entry's introduction and "Read before installing",
+  with a link to the whole entry: GitHub refuses a release body over 125,000 characters,
+  and this entry alone is longer. The release fails, a dry run too, when the notes come to
+  more than 120,000 bytes.
+- Dependabot does not propose clang-format: the fault tables and every generated file are
+  formatted with the version `scripts/check.sh` pins, so moving it is a decision that writes
+  them again (CONTRIBUTING, "Updating a pin"), not an update to merge.
 
 ### Repository set-up
 
 - TODO's "Before the first push" is "Repository set-up": what only the owner can do outside
   this repository - push library commit `7551221` and tag it 2.2.1, switch on private
   vulnerability reporting, and write the site's `/h` and `/h/?v=1` pages against the links
-  the host tests of the QR code and the map link hold.
+  the host tests of the QR code and the map link hold. On 19 December the library's commit
+  had its tag, private reporting was on, the labels and what protects a release were set;
+  what is left is in that list.
 - CONTRIBUTING, "Releases", describes what protects a release - the environment `release`
   with its reviewer and tags, the rulesets on the release tags, immutable releases - and the
   commands that show how they are set; TODO's "Repository set-up" lists them for the owner,
@@ -1710,9 +1718,8 @@ Measured for 1.8.0 on 17 December 2026 ([docs/README.md](docs/README.md#build-fo
   report field, rendered as text, could take no attachment - and asks what turned out to be
   faulty, what the Model I does without the harness and which commits a build of one's own
   came from; a new form, "I ran it on a machine", takes a run on a real machine, healthy or
-  not; the chooser links troubleshooting and the user guide. The labels `hardware`, `rom`
-  and `field-run` the forms set do not exist yet: TODO's "Repository set-up" has them for
-  the owner.
+  not; the chooser links troubleshooting and the user guide. The forms set the labels
+  `hardware`, `rom` and `field-run`, which the repository has since 19 December.
 
 ## 1.7.0 - 8 December 2026 - One firmware, with everything
 

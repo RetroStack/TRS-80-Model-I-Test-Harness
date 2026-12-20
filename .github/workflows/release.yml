@@ -9,8 +9,9 @@ name: Release
 # which the top entry of CHANGELOG.md, the status line of README.md and
 # docs/user-guide.md state too; scripts/version.sh checks all four against the
 # tag first, and nothing is built or published when they differ. The tag has
-# to be on main. The release notes are that changelog entry, with its links
-# made absolute, and how to check and install a file.
+# to be on main. The release notes are the start of that changelog entry - its
+# introduction and "Read before installing" - with its links made absolute, a
+# link to the whole entry, and how to check and install a file.
 #
 # Nothing is published unless the whole build workflow passes on the tag first
 # (the project rules, both build paths, the host tests, the bench), and the
@@ -214,19 +215,25 @@ jobs:
           fi
           echo "SOURCE.txt's command builds M1TestHarness-${TAG}-ST7796.hex, byte for byte."
 
-      # The top entry of the changelog, its links made absolute - the notes
-      # are read on the release page, not in the repository - and how to
-      # install a file and check it, for someone who has not built firmware
-      # before. That text is a quoted heredoc, so that its backticks and
-      # dollars are not the shell's; sed makes its links absolute as the
-      # changelog's and fills in this repository and the tag, so that the
-      # commands have nothing left to replace. scripts/check.sh (rule 21)
-      # holds its table of files to the displays of the loop above.
+      # The top entry of the changelog up to its first subsection - its
+      # introduction and "Read before installing" - its links made absolute
+      # (the notes are read on the release page, not in the repository), a
+      # link to the whole entry, and how to install a file and check it, for
+      # someone who has not built firmware before. The whole entry does not
+      # fit: GitHub refuses a release body over 125,000 characters, and
+      # 1.8.0's entry alone is longer. That text is a quoted heredoc, so that
+      # its backticks and dollars are not the shell's; sed makes its links
+      # absolute as the changelog's and fills in this repository and the tag,
+      # so that the commands have nothing left to replace. scripts/check.sh
+      # (rule 21) holds its table of files to the displays of the loop above.
       - name: Write the release notes
         run: |
           base="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${LINK_REF}"
           links="s|\]\(([^):#]+)(#[^)]*)?\)|](${base}/\1\2)|g"
-          awk '/^## /{entry++} entry==1' CHANGELOG.md | sed -E "$links" > release/notes.md
+          awk '/^## /{entry++} entry==1 && /^### /{exit} entry==1' CHANGELOG.md \
+            | sed -E "$links" > release/notes.md
+          printf '%s\n\n' "Every change of this release, by subject: [CHANGELOG.md](CHANGELOG.md), its top entry." \
+            | sed -E "$links" >> release/notes.md
           sed -E -e "$links" -e "s|<owner>/<repository>|${GITHUB_REPOSITORY}|g" \
             -e "s|<tag>|${TAG}|g" >> release/notes.md <<'NOTES'
 
@@ -302,6 +309,12 @@ jobs:
           tag, the libraries at the versions they were built with, and the Arduino AVR core -
           and its SOURCE.txt says how to build them from it.
           NOTES
+          size=$(wc -c < release/notes.md)
+          echo "release/notes.md: ${size} bytes"
+          if [ "$size" -gt 120000 ]; then
+            echo "release/notes.md is ${size} bytes; GitHub refuses a release body over 125,000 characters. Shorten the introduction or \"Read before installing\" of the changelog's top entry." >&2
+            exit 1
+          fi
 
       - name: Checksums
         working-directory: release

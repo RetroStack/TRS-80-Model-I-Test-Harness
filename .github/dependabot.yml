@@ -16,12 +16,18 @@ updates:
     cooldown:
       default-days: 7
   # .github/requirements-ci.txt, compiled from requirements-ci.in.
+  # clang-format is not proposed: the fault tables and every generated file are
+  # formatted with the version scripts/check.sh pins (rule 7), and another version
+  # can format them differently. Moving it is a decision that regenerates them
+  # (CONTRIBUTING.md, "Updating a pin"), not an update to merge.
   - package-ecosystem: pip
     directory: /.github
     schedule:
       interval: monthly
     cooldown:
       default-days: 7
+    ignore:
+      - dependency-name: clang-format
   # The actions the composite set-up actions use, a folder each.
   - package-ecosystem: github-actions
     directory: /.github/actions/arduino-setup

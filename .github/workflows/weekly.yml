@@ -195,7 +195,7 @@ jobs:
         run: python3 -B scripts/diagnosis/gen_dictionary.py --full-check
 
   # Help's QR code and the board map's links lead to RetroStack's site, whose
-  # /h pages are not written yet (TODO.md, "Repository set-up"): the step is
+  # /h pages are not deployed yet (TODO.md, "Repository set-up"): the step is
   # skipped until they answer and the repository variable SITE_HELP_PAGES is
   # set to "live". The links are the ones the host tests hold the firmware to
   # (test/test_qr_code, test/test_map_link).
