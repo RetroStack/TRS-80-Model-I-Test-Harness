@@ -22,10 +22,6 @@ budget (Footprint, below).
 - **Your library copy has to be the library's tag 2.2.1, commit `7551221`** (README,
   "Building with the Arduino IDE"), whose archive README links. Both are on the library's
   GitHub repository, the tag since 19 December.
-- **Help's QR code and the board map's links lead to a page that does not exist.** 1.6.0
-  said those pages would go live when RetroStack's site was next deployed; they are written
-  now, on the site's `main`, but not deployed yet (TODO.md, "Repository set-up"). Until then
-  the user guide is read on GitHub ([troubleshooting](docs/troubleshooting.md)).
 - **Newer display libraries and AVR core.** Building it yourself, install Adafruit GFX
   Library 2.0.1 - a new major version - with the panel's driver at its new version, and the
   "Arduino AVR Boards" 1.8.8 (README). No panel has shown a picture drawn with them yet.
@@ -1679,9 +1675,9 @@ Measured for 1.8.0 on 17 December 2026 ([docs/README.md](docs/README.md#build-fo
   computes the fault tables again (`gen_dictionary.py --full-check`), where rule 11 compares
   a hash, and runs rules 10 and 22, always skipped in CI, against the hardware reference at
   the commit `docs/README.md` names and the KiCad boards at the commits
-  `M1TestHarness/BoardMaps.h` names - public repositories it clones for the run. A step that
-  checks Help's link and a board map link waits, skipped, for the site's `/h` pages
-  (TODO.md).
+  `M1TestHarness/BoardMaps.h` names - public repositories it clones for the run. A step
+  checks Help's link and a board map link on RetroStack's site; the repository variable
+  `SITE_HELP_PAGES` turns it on, set since the pages went live on 21 December.
 - The jobs that run the bench have time limits it can meet: 240 min for the PlatformIO job,
   each Arduino leg and the release build, 355 min for the weekly long set. They had the 45,
   40, 60 and 240 min of a short set of about 60 quick scenarios; the short set is 116 now,
@@ -1701,7 +1697,8 @@ Measured for 1.8.0 on 17 December 2026 ([docs/README.md](docs/README.md#build-fo
   vulnerability reporting, and write the site's `/h` and `/h/?v=1` pages against the links
   the host tests of the QR code and the map link hold. On 19 December the library's commit
   had its tag, private reporting was on, the labels and what protects a release were set;
-  what is left is in that list.
+  on 20 December a dry run of the release workflow passed; on 21 December the site's `/h`
+  pages went live. What is left is in that list.
 - CONTRIBUTING, "Releases", describes what protects a release - the environment `release`
   with its reviewer and tags, the rulesets on the release tags, immutable releases - and the
   commands that show how they are set; TODO's "Repository set-up" lists them for the owner,
@@ -1711,7 +1708,7 @@ Measured for 1.8.0 on 17 December 2026 ([docs/README.md](docs/README.md#build-fo
   pins it is pushed.
 - SECURITY.md: where GitHub's private reporting is not offered, a report goes to
   info@retrostack.org.
-- Troubleshooting: what to do while Help's QR code leads to a missing page.
+- Troubleshooting: what to do when Help's QR code or a map link does not open its page.
 - `.gitignore` leaves out `/plans/`: working plans handed to an implementing agent, not
   versioned, like `docs/audit/`.
 - The issue forms: the bug form takes photos and log files in a field of its own - its

@@ -384,21 +384,20 @@ What only the owner can do, outside this repository. Each one blocks something h
       the tags `v*.*.*` only; a ruleset on `refs/tags/v*` that restricts creations to the
       maintainer and admin roles, and a second that restricts updates and deletions with no
       bypass; immutable releases. Done 19 December 2026.
-- [ ] Before the first tag, run the release workflow by hand once (Actions > Release > Run
+- [x] Before the first tag, run the release workflow by hand once (Actions > Release > Run
       workflow): a dry run, whose artefact `release-files` holds what a release would
-      publish.
-- [ ] Write and deploy the `/h` and `/h/?v=1` pages of RetroStack's site: `/h/` leads to the
+      publish. Done 20 December 2026 (run 50598161610).
+- [x] Write and deploy the `/h` and `/h/?v=1` pages of RetroStack's site: `/h/` leads to the
       user guide (Help's QR code, `QrPicture.h`), `/h/?v=1&b=<board>&p=<parts>&s=<states>`
       opens the board with its parts coloured (the board map's links, `MapLink.h`). The
       links in `test/test_qr_code` and `test/test_map_link` are what they have to answer.
-      Written: the site's `main` has them since 19 December 2026, and its tests open both
-      links. Not deployed: that first deploy stopped at its set-up, where `ubuntu-latest`
-      is now Ubuntu 26.04 and Playwright 1.57 installs no Chromium on it. The site's
-      workflows need `ubuntu-24.04` (or a newer Playwright), then a deploy.
-      Until then both lead to a page that does not exist. Once they answer, set the
-      repository variable `SITE_HELP_PAGES` to `live` (Settings > Secrets and variables >
-      Actions > Variables): the weekly workflow's step that checks Help's link and a map
-      link runs from then on; it is skipped until then.
+      Once they answer, set the repository variable `SITE_HELP_PAGES` to `live` (Settings >
+      Secrets and variables > Actions > Variables): the weekly workflow's step that checks
+      Help's link and a map link runs from then on. Done 21 December 2026: both links open
+      their pages, and the variable is set.
+- [ ] Before tagging `v1.8.0` - a tag that can then be neither moved nor deleted: a release
+      dry run on the commit to be tagged; README's "Status: 1.8.0, in development" and "none
+      has been published yet"; the date of the changelog's 1.8.0 heading.
 
 ## For the library
 
