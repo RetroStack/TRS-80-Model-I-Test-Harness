@@ -25,6 +25,19 @@ expect  "Config: TESTMod Unknown -> No" 5000
 select  "TESTMod"
 expect  "Config: TESTMod No -> Yes" 5000
 expect  "Config: EEPROM written, " 5000
+# LEFT on the row goes back, Yes to No to Unknown, and stays on Unknown: it
+# does not come round to Yes. RIGHT from there takes No, as from Unknown.
+press   LEFT
+expect  "Config: TESTMod Yes -> No" 5000
+press   LEFT
+expect  "Config: TESTMod No -> Unknown" 5000
+press   LEFT
+press   RIGHT
+expect  "Config: TESTMod Unknown -> No" 5000
+refuse  "Config: TESTMod Unknown -> Yes"
+select  "TESTMod"
+expect  "Config: TESTMod No -> Yes" 5000
+expect  "Config: EEPROM written, " 5000
 select  "DRAM"
 wait    "opening screen 'DRAM'" 5000
 select  "DRAM Size"
@@ -54,7 +67,8 @@ expect  "Report: runAll=idle testMod=Yes" 5000
 expect  "Report: held address=0000 data=00 control=0000 dramChosen=Yes" 5000
 expect  "Report: END" 10000
 # Applied at the start, they were not written again: the bytes are the same.
-atmost  "Config: EEPROM written, " 6
+# The ten writes are the ten changes before the reset, one each.
+atmost  "Config: EEPROM written, " 10
 
 rules   clean
 fights  none

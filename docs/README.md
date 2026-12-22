@@ -85,7 +85,7 @@ Verified against the tree at the time of writing.
 edge connector. **SRAM is the binding constraint.** Flash nearly was too in 1.6.0, whose
 wider tables and board map took 28 KB more; 1.6.1 made the image 30 KB smaller without
 taking anything out, which let 1.7.0 put every feature into every build. 1.8.0 took 21 KB
-more: its largest image, the ST7735's, is 2,179 B below the budget CI holds (23,511 B in
+more: its largest image, the ST7735's, is 2,137 B below the budget CI holds (23,511 B in
 1.7.0), and the budget is 5,952 B below what the part holds. **The first 64 KB of flash is a limit of its own.**
 Every string and table the firmware reads with `F()`, `TX()`, `pgm_read_*`, `memcpy_P` or
 `strcpy_P` has to lie there, since those reads take a 16-bit address; `scripts/size_check.sh` fails an image whose flash data ends less than 256 bytes below
@@ -98,26 +98,26 @@ virtual functions is kept there, 62 bytes of it for a console screen (54 with li
 
 ### Build footprint
 
-Measured for 1.8.0 (17 December 2026) with `scripts/size_check.sh`, built with library
+Measured for 1.8.0 (22 December 2026) with `scripts/size_check.sh`, built with library
 2.2.1; the PlatformIO image and the nine displays as the Arduino IDE builds them:
 
 | Build | Flash | Static RAM |
 | --- | --- | --- |
-| PlatformIO, `mega2560_ci`, ST7796 | 244,607 B (96.3%) | 3,366 B (41.1%) |
-| Arduino IDE / arduino-cli, ST7796 | 245,647 B (96.7%) | 3,479 B (42.5%) |
-| ST7789 320x240 | 245,511 B (96.7%) | 3,477 B (42.4%) |
-| ST7789 240x240 | 245,495 B (96.7%) | 3,477 B (42.4%) |
-| ST7789 320x170 | 245,517 B (96.7%) | 3,477 B (42.4%) |
-| ST7735 | 245,821 B (96.8%) | 3,477 B (42.4%) |
-| ILI9341 | 245,047 B (96.5%) | 3,487 B (42.6%) |
-| HX8357 | 245,099 B (96.5%) | 3,479 B (42.5%) |
-| SSD1306 | 236,773 B (93.2%) | 3,531 B (43.1%) |
-| SH1106 | 235,901 B (92.9%) | 3,658 B (44.7%) |
+| PlatformIO, `mega2560_ci`, ST7796 | 244,649 B (96.3%) | 3,366 B (41.1%) |
+| Arduino IDE / arduino-cli, ST7796 | 245,689 B (96.7%) | 3,479 B (42.5%) |
+| ST7789 320x240 | 245,553 B (96.7%) | 3,477 B (42.4%) |
+| ST7789 240x240 | 245,537 B (96.7%) | 3,477 B (42.4%) |
+| ST7789 320x170 | 245,559 B (96.7%) | 3,477 B (42.4%) |
+| ST7735 | 245,863 B (96.8%) | 3,477 B (42.4%) |
+| ILI9341 | 245,089 B (96.5%) | 3,487 B (42.6%) |
+| HX8357 | 245,141 B (96.5%) | 3,479 B (42.5%) |
+| SSD1306 | 236,815 B (93.3%) | 3,531 B (43.1%) |
+| SH1106 | 235,943 B (92.9%) | 3,658 B (44.7%) |
 
 The arduino-cli image has 113 B more static RAM than PlatformIO's (111 B in 1.6.1): the
 Arduino builder compiles the Wire library, which Adafruit BusIO includes, and its TWI
 interrupt keeps Wire's buffers although nothing uses them on a colour panel. The largest of
-the nine display builds are the ST7735 one for flash, 2,179 B below the budget, and the
+the nine display builds are the ST7735 one for flash, 2,137 B below the budget, and the
 SH1106 one for static RAM; the two OLED images have no board map and are some 9 KB smaller
 in flash. The budgets CI holds every build to are 248,000 B of flash (200,000 B
 before 1.3.0, 210,000 B in 1.3.0, 220,000 B in 1.4.0 and 1.5.0; 1.6.0's probes, wider fault

@@ -75,7 +75,9 @@ that can wait ends above it. A new page and auto-clear both turn a page that wai
 In a menu, the item handler either returns a new screen, or runs one action and returns
 `nullptr`. A row that steps a setting through more than two values takes the next on RIGHT
 or SELECT and the one before on LEFT (DRAM Size, Signal Gen): the library opens a row on
-all three, so the menu notes LEFT in `actionTaken()` before it hands the press on. A menu that other screens return to opens on the row it was left from
+all three, so the menu notes LEFT in `actionTaken()` before it hands the press on. The main
+menu's TESTMod goes back on LEFT only as far as Unknown, not round to Yes: a press too many
+does not say the fix is there (`stepTestMod()`, `SettingsStore.h`). A menu that other screens return to opens on the row it was left from
 (`Globals.getMenuItem()`), and a list of choices opens on the current one. Items are named
 by a private `enum Item` whose first enumerator is `ITEM_BACK = -1`, and a `static_assert`
 ties the number of labels to `ITEM_COUNT`. A menu whose rows are a table - row n is entry n,

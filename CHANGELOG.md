@@ -11,7 +11,7 @@ release does them in ten phases: the instruments that test the firmware first, t
 could harm a machine or send a repair the wrong way, the other bugs, the log lines and
 messages, a cleanup that changes nothing visible, the screens, the features that were half
 built, the fault tables, CI and releases, and the documents. Some buttons mean something
-new, which makes it a minor version. The largest image is 245,821 B of the 248,000 B
+new, which makes it a minor version. The largest image is 245,863 B of the 248,000 B
 budget (Footprint, below).
 
 **Read before installing:**
@@ -387,12 +387,12 @@ budget (Footprint, below).
 
 ### Footprint
 
-Measured for 1.8.0 on 17 December 2026 ([docs/README.md](docs/README.md#build-footprint),
+Measured for 1.8.0 on 22 December 2026 ([docs/README.md](docs/README.md#build-footprint),
 "Build footprint"); 1.7.0's in brackets:
 
-- The largest image in flash is the ST7735 one, 245,821 B of the 248,000 B budget, 2,179 B
-  to spare (224,489 B). The PlatformIO image is 244,607 B with 3,366 B of static RAM
-  (223,363 B and 3,336 B), the arduino-cli ST7796 one 245,647 B and 3,479 B.
+- The largest image in flash is the ST7735 one, 245,863 B of the 248,000 B budget, 2,137 B
+  to spare (224,489 B). The PlatformIO image is 244,649 B with 3,366 B of static RAM
+  (223,363 B and 3,336 B), the arduino-cli ST7796 one 245,689 B and 3,479 B.
 - The SH1106 image holds the most static RAM, 3,658 B, and has 172 B of its budget to spare
   (200 B); the SSD1306 image 299 B (325 B).
 - Heap and stack hold 3,267 B at most, on Screen Mirror in `ram-mirror-report.scn`, on both
@@ -915,8 +915,9 @@ Measured for 1.8.0 on 17 December 2026 ([docs/README.md](docs/README.md#build-fo
   byte of RAM: the receive buffer was there. Uploading into the Model I's memory stays
   open (TODO.md).
 
-- A TESTMod row in the main menu, after Board Rev: `Unknown` at the first start, SELECT
-  steps it to `No`, `Yes` and back. The harness cannot see the fix (the library's
+- A TESTMod row in the main menu, after Board Rev: `Unknown` at the first start, RIGHT or
+  SELECT steps it to `No`, `Yes` and round again, LEFT back as far as `Unknown` - only a
+  press forward from `No` says `Yes`. The harness cannot see the fix (the library's
   `docs/TESTMod.md`), so the row is what you say. The user guide's TESTMod section says
   what Yes changes.
 - The settings outlive a reset. Board Rev, the DRAM size chosen and TESTMod were RAM only,

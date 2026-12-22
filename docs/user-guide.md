@@ -73,8 +73,8 @@ starts or confirms something is taken only with the stick at rest. A full page w
 button shows the rest, and does nothing else; where the page also goes on by itself, LEFT holds
 its countdown. In a menu UP and DOWN move and LEFT, RIGHT or SELECT opens the
 row. A row that shows a value on its right is a setting: LEFT or RIGHT changes it - where
-it has more than two values (DRAM Size, Signal Gen), RIGHT or SELECT takes the next and
-LEFT the one before. `<` marks
+it has more than two values (DRAM Size, Signal Gen, TESTMod), RIGHT or SELECT takes the
+next and LEFT the one before - on TESTMod as far as `Unknown`. `<` marks
 the current choice in a list.
 
 A full page that waits says so in the line at the bottom of the screen; on a panel 128
@@ -203,8 +203,9 @@ Whether your Model I has the TESTMod fix: the trace from `TEST*` to the bus buff
 the Z80's `BUSAK*` wired in its place, so that the buffers switch off only once the CPU has
 let go of the bus (the TRS-80 Model I Arduino Library's `docs/TESTMod.md`). The harness
 cannot see it - `BUSAK*` is not on the edge connector - so you say so: the main menu's
-TESTMod row, `Unknown` at the first start. SELECT steps it to `No`, then `Yes`, then back to
-`Unknown`. It is kept with your other settings.
+TESTMod row, `Unknown` at the first start. RIGHT or SELECT steps it to `No`, then `Yes`, then
+round to `Unknown`; LEFT steps back, from `Yes` to `No` to `Unknown`, and stays there. Only
+a press forward from `No` says `Yes`. It is kept with your other settings.
 
 What it changes:
 

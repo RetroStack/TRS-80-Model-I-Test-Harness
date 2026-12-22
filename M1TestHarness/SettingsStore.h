@@ -39,6 +39,17 @@
 enum class TestMod : uint8_t { UNKNOWN, NO, YES };
 const uint8_t TEST_MOD_COUNT = 3;
 
+// The answer after a press on the main menu's TESTMod row: forward (RIGHT,
+// SELECT) Unknown, No, Yes and round again; back (LEFT) Yes, No, Unknown,
+// where it stays. No comes before Yes, and LEFT does not come round to Yes:
+// a press too many does not say the fix is there.
+inline TestMod stepTestMod(TestMod mod, bool back) {
+  if (back) {
+    return mod == TestMod::UNKNOWN ? TestMod::UNKNOWN : (TestMod)((uint8_t)mod - 1);
+  }
+  return (TestMod)(((uint8_t)mod + 1) % TEST_MOD_COUNT);
+}
+
 namespace SettingsStore {
 
 const uint16_t EEPROM_SIZE = 4096;

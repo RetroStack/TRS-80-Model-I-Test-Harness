@@ -112,6 +112,18 @@ void test_every_setting_comes_back_as_it_was_stored() {
   }
 }
 
+// The TESTMod row (MainMenu): RIGHT and SELECT go Unknown, No, Yes and round
+// again; LEFT goes back from Yes to No to Unknown and stays there. From
+// Unknown no press but one forward from No says the fix is there.
+void test_testmod_steps_forward_round_and_back_as_far_as_unknown() {
+  TEST_ASSERT_EQUAL_UINT8((uint8_t)TestMod::NO, (uint8_t)stepTestMod(TestMod::UNKNOWN, false));
+  TEST_ASSERT_EQUAL_UINT8((uint8_t)TestMod::YES, (uint8_t)stepTestMod(TestMod::NO, false));
+  TEST_ASSERT_EQUAL_UINT8((uint8_t)TestMod::UNKNOWN, (uint8_t)stepTestMod(TestMod::YES, false));
+  TEST_ASSERT_EQUAL_UINT8((uint8_t)TestMod::NO, (uint8_t)stepTestMod(TestMod::YES, true));
+  TEST_ASSERT_EQUAL_UINT8((uint8_t)TestMod::UNKNOWN, (uint8_t)stepTestMod(TestMod::NO, true));
+  TEST_ASSERT_EQUAL_UINT8((uint8_t)TestMod::UNKNOWN, (uint8_t)stepTestMod(TestMod::UNKNOWN, true));
+}
+
 // The block as the design lays it out: the magic 'M','1', the version, the
 // three settings, the lower-case flag's byte kept blank, the crc8 last.
 void test_the_settings_block_is_laid_out_as_the_design_says() {
@@ -344,6 +356,7 @@ int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_the_crc_is_crc8_with_the_polynomial_07);
   RUN_TEST(test_every_setting_comes_back_as_it_was_stored);
+  RUN_TEST(test_testmod_steps_forward_round_and_back_as_far_as_unknown);
   RUN_TEST(test_the_settings_block_is_laid_out_as_the_design_says);
   RUN_TEST(test_a_size_that_is_not_standard_is_kept_as_none);
   RUN_TEST(test_a_blank_eeprom_is_absent_not_invalid);

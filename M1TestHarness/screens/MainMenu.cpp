@@ -39,6 +39,11 @@ MainMenu::MainMenu() {
   _setSelectedMenuItemIndex(Globals.getMenuItem(MenuId::MAIN));  // where it was left
 }
 
+Screen* MainMenu::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
+  _stepBack = (action & LEFT_ANY) != 0;
+  return MenuScreen::actionTaken(action, offsetX, offsetY);
+}
+
 Screen* MainMenu::_getSelectedMenuItemScreen(int index) {
   if (index >= 0) {
     Globals.setMenuItem(MenuId::MAIN, (uint8_t)index);  // to come back to this row
@@ -47,11 +52,12 @@ Screen* MainMenu::_getSelectedMenuItemScreen(int index) {
     case ITEM_BOARD_REVISION:
       return makeScreen<BoardRevisionMenu>();
 
-    // What the operator says of the TESTMod fix: Unknown, No, Yes and round
-    // again, once a press. No first: a press too many does not say the fix
-    // is there.
+    // What the operator says of the TESTMod fix, once a press: RIGHT and
+    // SELECT go Unknown, No, Yes and round again, LEFT back as far as Unknown
+    // (stepTestMod, SettingsStore.h). No first, and LEFT does not come round:
+    // a press too many does not say the fix is there.
     case ITEM_TEST_MOD:
-      Globals.setTestMod((TestMod)(((uint8_t)Globals.getTestMod() + 1) % TEST_MOD_COUNT));
+      Globals.setTestMod(stepTestMod(Globals.getTestMod(), _stepBack));
       oneActionPerPress();
       refreshMenu();
       return nullptr;

@@ -6,7 +6,8 @@
 #include "../HeldLineGate.h"
 
 // The main menu: one row per area of the harness. A row opens a screen or a
-// menu, but TESTMod, which each press steps through Unknown, No and Yes.
+// menu, but TESTMod, which each press steps through Unknown, No and Yes - LEFT
+// back, as far as Unknown.
 // Beside the rows of the tests it shows what each said when it last ran
 // (Globals), beside Board Rev the revision that is set, beside TESTMod the
 // answer and beside Target what is set to be on the cable ("Model I+EI" in
@@ -21,6 +22,9 @@ class MainMenu : public MenuScreen {
 
   // The page in the title on the small panels (showMenuPage).
   void loop() override;
+  // Notes whether LEFT chose the row: MenuScreen hands it on without the
+  // button.
+  Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
 
  protected:
   // No row count beside the title's page on the small panels
@@ -53,6 +57,7 @@ class MainMenu : public MenuScreen {
 
   uint8_t _titlePage = 0xFF;   // the page the title says (showMenuPage)
   HeldLineGate _heldLineGate;  // see HeldLineGate.h
+  bool _stepBack = false;      // LEFT chose the row: TESTMod steps back
 };
 
 #endif  // MAIN_MENU_H
